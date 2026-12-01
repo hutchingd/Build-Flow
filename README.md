@@ -4,7 +4,7 @@
 
 Build Flow is real-time collaborative level editing for Geometry Dash, designed for RGDPS users. Host a session, invite your friends with a room code, and build levels together in real-time.
 
-## [Join the Official Discord Server!](https://discord.gg/mdsuxYu2YP)
+## [Join the Official Discord Server!](https://discord.gg/rickgdps10)
 
 ## Features
 
