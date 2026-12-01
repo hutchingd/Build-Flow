@@ -32,26 +32,21 @@ jobs:
             target: Android64
             configure-args: "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 
-          - name: iOS
-            os: macos-latest
-            target: iOS
-            configure-args: "-DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0"
-
     name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Build Mod
-      uses: geode-sdk/build-geode-mod@main
-      with:
-        sdk: v6.0.0
-        combine: true
-        target: ${{ matrix.config.target }}
-        configure-args: ${{ matrix.config.configure-args }}
-        ccache-variant: ""
-
+      - name: Build Mod
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: v6.1.0
+          combine: true
+          target: ${{ matrix.config.target }}
+          configure-args: ${{ matrix.config.configure-args }}
+          ccache-variant: ""
+          
   package:
     name: Package Mod
     runs-on: ubuntu-latest
