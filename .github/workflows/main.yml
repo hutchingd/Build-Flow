@@ -50,6 +50,7 @@ jobs:
         combine: true
         target: ${{ matrix.config.target }}
         configure-args: ${{ matrix.config.configure-args }}
+        ccache-variant: ""
 
   package:
     name: Package Mod
