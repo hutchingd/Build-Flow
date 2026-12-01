@@ -418,13 +418,14 @@ namespace mpedit {
     };
 
     static void showPatreonNoticeInternal() {
-        if (s_patreonShown) return;
+        if (Mod::get()->getSavedValue<bool>("patreon-shown", false)) return;
 
         if (s_updatePopupOpen) {
             s_pendingPatreon = true;
             return;
         }
 
+        Mod::get()->setSavedValue<bool>("patreon-shown", true);
         s_patreonShown = true;
         s_patreonPopupOpen = true;
         geode::queueInMainThread([]() {

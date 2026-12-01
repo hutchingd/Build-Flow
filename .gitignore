@@ -21,6 +21,7 @@ Thumbs.db
 *.dylib
 *.geode
 
+servers/
 servers/signaling/node_modules/
 servers/signaling/.env
 deno_proxy.js
@@ -34,3 +35,5 @@ build-android32/
 build-android64/
 proxy-server/
 MultiplayerEdit-LEGACY-0.3.0/
+
+.github/

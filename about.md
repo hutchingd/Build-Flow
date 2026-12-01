@@ -1,6 +1,6 @@
-# Multiplayer Edit
+# Build Flow
 
-Collaborate with friends in real-time level editing! Host a session and build together.
+Collaborate with friends in real-time level editing! Designed for RGDPS users, Build Flow lets you host a session and build together.
 
 ## Features
 
@@ -16,15 +16,13 @@ Collaborate with friends in real-time level editing! Host a session and build to
 ## How to Use
 
 1. Open any level in the editor.
-2. Click the **Multiplayer** button in the editor pause menu if hosting, or on the "My Levels" page if joining.
+2. Click the **Build Flow** button in the editor pause menu if hosting, or on the "My Levels" page if joining.
 3. Click **Host** to create a session and share the room code, or click **Join** and enter your friend's room code, or join through the public room browser.
 4. Once connected, your changes will sync automatically!
 
 ## Server Configuration
 
-This mod establishes direct Peer-to-Peer (P2P) connections between players using WebRTC. However, it requires a lightweight signaling server to exchange initial connection information to matchmake players. A public default signaling server is configured by default, but you can host your own.
-
-Setup instructions for hosting your own Deno signaling server are located in the `server/` directory of the source repository. You can update the **Signaling Server URL** setting in the mod settings in-game to connect to your custom server.
+This mod establishes direct Peer-to-Peer (P2P) connections between players using WebRTC. However, it requires a lightweight signaling server to exchange initial connection information to matchmake players. A public default signaling server is configured by default, but you can host your own. You can update the **Signaling Server URL** setting in the mod settings in-game to connect to your custom server.
 
 ## Credits
 

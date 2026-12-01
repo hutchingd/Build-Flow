@@ -311,7 +311,17 @@ namespace mpedit {
 
     void DedicatedServersPopup::onMyHostedRooms(CCObject*) {
         if (Mod::get()->getSettingValue<std::string>("cloud-auth-token").empty()) {
-            FLAlertLayer::create("Error", "Please set your Cloud Auth Token in the mod settings.", "OK")->show();
+            geode::createQuickPopup(
+                "Cloud Auth Required",
+                "Sorry need an cloud auth its under the geode setting mod and add your token auth join rickgdps discord to get token auth for dedicated server thank you",
+                "OK",
+                "Discord",
+                [](FLAlertLayer* popup, bool btn2) {
+                    if (btn2) {
+                        geode::utils::web::openLinkInBrowser("https://discord.gg/rickgdps10");
+                    }
+                }
+            );
             return;
         }
         MyHostedRoomsPopup::create()->show();

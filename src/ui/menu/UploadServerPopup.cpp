@@ -68,7 +68,8 @@ void UploadServerPopup::onHost(CCObject*) {
     }
     std::string password = m_passwordInput->getString();
 
-    std::string url = Mod::get()->getSettingValue<std::string>("cloud-hosting-url");
+    std::string url = "https://multiplayer.hutchindevrgdps.theworkpc.com/";
+    if (!url.empty() && url.back() != '/') url += "/";
     if (url.empty()) {
         FLAlertLayer::create("Error", "Cloud hosting URL is not set in mod settings.", "OK")->show();
         return;
@@ -87,7 +88,7 @@ void UploadServerPopup::onHost(CCObject*) {
     body["password"] = password;
     body["defaultViewOnly"] = m_viewOnlyToggler->isToggled();
 
-    auto reqUrl = url + "/api/host";
+    auto reqUrl = url + "api/host";
     
     std::string token = Mod::get()->getSettingValue<std::string>("cloud-auth-token");
 
@@ -114,8 +115,19 @@ void UploadServerPopup::onHost(CCObject*) {
                     
                     wsUrl += "/" + code;
 
-                    auto alert = FLAlertLayer::create("Level Hosted!", fmt::format("Share this URL to let people join: \n\n{}", wsUrl), "OK");
-                    alert->show();
+                    auto wsUrlCopy = wsUrl;
+geode::createQuickPopup(
+    "Level Hosted!",
+    fmt::format("Share this URL to let people join: \n\n{}", wsUrl),
+    "Copy",
+    "OK",
+    [wsUrlCopy](FLAlertLayer* popup, bool btn2) {
+        if (!btn2) {
+            // Copy button pressed (btn2 is false for first button)
+            geode::utils::clipboard::write(wsUrlCopy);
+        }
+    }
+);
                     this->onClose(nullptr);
                 } else {
                     auto errorMsg = resJson.contains("error") ? resJson["error"].asString().unwrapOr("") : "";

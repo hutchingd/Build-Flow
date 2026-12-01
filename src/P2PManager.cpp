@@ -177,17 +177,11 @@ namespace mpedit {
         return config;
     }
 
-    std::string P2PManager::getSignalingUrl() {
-        auto url = geode::utils::string::trim(Mod::get()->getSettingValue<std::string>("signaling-url"));
-        if (url.empty() || url == "https://" || url == "http://" || url.find("://") == std::string::npos || url == "https://dewy-flea-9364.d050.deno.net") {
-            return "https://multiplayer-edit.d050.workers.dev";
-        }
-        if (url.find('.') == std::string::npos && url.find("localhost") == std::string::npos && url.find("127.0.0.1") == std::string::npos) {
-            return "https://multiplayer-edit.d050.workers.dev";
-        }
-        while (!url.empty() && url.back() == '/') url.pop_back();
-        return url;
-    }
+std::string P2PManager::getSignalingUrl() {
+         std::string url = "https://signaling-rhdps-multiplayer-edit.hutchingd.workers.dev";
+         if (!url.empty() && url.back() != '/') url += "/";
+         return url;
+     }
 
 
 

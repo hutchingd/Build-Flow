@@ -85,7 +85,8 @@ bool MyHostedRoomsPopup::init() {
     this->setTitle("My Hosted Rooms");
 
     m_token = Mod::get()->getSettingValue<std::string>("cloud-auth-token");
-    m_url = Mod::get()->getSettingValue<std::string>("cloud-hosting-url");
+    m_url = "https://multiplayer.hutchindevrgdps.theworkpc.com/";
+        if (!m_url.empty() && m_url.back() != '/') m_url += "/";
 
     this->fetchRooms();
 
@@ -109,7 +110,7 @@ void MyHostedRoomsPopup::onRefresh(CCObject*) {
 }
 
 void MyHostedRoomsPopup::fetchRooms() {
-    std::string reqUrl = m_url + "/api/my-rooms";
+    std::string reqUrl = m_url + "api/my-rooms";
     auto req = geode::utils::web::WebRequest();
     req.header("Authorization", "Bearer " + m_token);
     
@@ -291,7 +292,7 @@ protected:
         
         req.bodyJSON(body);
         m_parentPopup->m_manageTask.spawn(
-            req.post(m_parentPopup->m_url + "/api/manage"),
+            req.post(m_parentPopup->m_url + "api/manage"),
             [parent = m_parentPopup](geode::utils::web::WebResponse res) {
                 if (res.ok()) {
                     FLAlertLayer::create("Success", "Password changed.", "OK")->show();
@@ -367,7 +368,7 @@ protected:
         
         req.bodyJSON(body);
         m_parentPopup->m_manageTask.spawn(
-            req.post(m_parentPopup->m_url + "/api/manage"),
+            req.post(m_parentPopup->m_url + "api/manage"),
             [parent = m_parentPopup](geode::utils::web::WebResponse res) {
                 if (res.ok()) {
                     FLAlertLayer::create("Success", "Max players changed.", "OK")->show();
@@ -414,7 +415,7 @@ void ManageRoomPopup::onShutDown(CCObject*) {
                 
                 req.bodyJSON(body);
                 m_manageTask.spawn(
-                    req.post(m_url + "/api/manage"),
+                    req.post(m_url + "api/manage"),
                     [this](geode::utils::web::WebResponse res) {
                         if (res.ok()) {
                             FLAlertLayer::create("Success", "Room shut down.", "OK")->show();

@@ -6,10 +6,10 @@
         "mac": "2.2091",
         "ios": "2.2091"
     },
-    "id": "d050.multiplayeredit",
-    "name": "Multiplayer Edit",
+    "id": "d050.rgd.buildflow",
+    "name": "Build Flow",
     "version": "v0.7.3",
-    "developer": "d050",
+    "developer": "RGDPS Dev Team",
     "description": "Collaborate with friends in real-time level editing! Host a session and build together.",
     "dependencies": {
         "geode.node-ids": ">=1.24.0-beta.1"
@@ -35,13 +35,6 @@
         "connection-section": {
             "type": "title",
             "name": "Connection Settings"
-        },
-        "signaling-url": {
-            "type": "string",
-            "name": "Signaling Server URL",
-            "description": "URL of the signaling server used for connection setup. Only change this if you're self-hosting your own signaling server.",
-            "default": "https://multiplayer-edit.d050.workers.dev",
-            "filter": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/.?&=-_"
         },
         "ice-transport-mode": {
             "type": "string",
@@ -132,18 +125,11 @@
         },
         "cloud-section": {
             "type": "title",
-            "name": "Cloud Hosting"
-        },
-        "cloud-hosting-url": {
-            "type": "string",
-            "name": "Cloud Hosting URL (WIP)",
-            "description": "The URL of the dedicated server used for uploading and hosting local levels.",
-            "default": "http://localhost:7575",
-            "filter": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/.?&=-_"
+            "name": "Dedicated Server"
         },
         "cloud-auth-token": {
             "type": "string",
-            "name": "Cloud Auth Token",
+            "name": "Dedicated Server Auth Token",
             "description": "Your private token for uploading and managing levels on the Cloud Server. Get this from the server admin.",
             "default": ""
         }
