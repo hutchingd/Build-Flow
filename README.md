@@ -1,8 +1,6 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/hutchingd/Build-Flow/refs/heads/main/logo.png" alt="Build Flow" width="650" />
   <br />
-  <sub>Logo &amp; header artwork by <a href="https://github.com/ArthurSimin">ArthurSimin</a></sub>
-</p>
 
 Build Flow is real-time collaborative level editing for Geometry Dash, designed for RGDPS users. Host a session, invite your friends with a room code, and build levels together in real-time.
 
@@ -51,16 +49,6 @@ To build for specific platforms (like Android, or Windows on Linux):
 geode build --platform win
 geode build --platform android64
 ```
-
-## Servers & Signaling
-
-Build Flow is designed for RGDPS users and supports two different types of servers:
-
-### 1. P2P Signaling Server (Cloudflare Workers)
-When players host a room in-game using a room code, the mod uses WebRTC to establish a direct Peer-to-Peer connection. To find each other, it uses a signaling server. By default, the mod connects to a free public signaling server (`https://multiplayer-edit.d050.workers.dev`), but you can host your own. You can update the **Signaling Server URL** setting in the mod settings to use your custom server.
-
-### 2. Dedicated Servers (Node.js)
-You can run a standalone, headless server that hosts a level 24/7 without needing Geometry Dash open or even installed. Players connect directly to it using an IP address.
 
 ## Credits
 
