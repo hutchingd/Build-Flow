@@ -1,6 +1,8 @@
 #pragma once
 
+#include <Geode/Geode.hpp>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 class GameObject;
