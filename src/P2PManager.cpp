@@ -731,10 +731,11 @@ std::string P2PManager::getSignalingUrl() {
         req.header("Content-Type", "application/json");
         req.timeout(asp::Duration::fromSecs(15));
 
-        matjson::Value body = matjson::makeObject({
-            {"action", "create"},
-            {"hostName", playerName},
-            {"iconStr", buildLocalIconStr()},
+matjson::Value body = matjson::makeObject({
+    {"action", "create"},
+    {"hostName", playerName},
+    {"accountId", GJAccountManager::sharedState()->m_accountID},
+    {"iconStr", buildLocalIconStr()},
             {"colorIndex", getLocalSavedCursorColor()},
             {"roomName", settings.roomName},
             {"description", settings.description},
@@ -1179,11 +1180,12 @@ std::string P2PManager::getSignalingUrl() {
         req.header("Content-Type", "application/json");
         req.timeout(asp::Duration::fromSecs(15));
 
-        matjson::Value body = matjson::makeObject({
-            {"action", "join"},
-            {"roomCode", roomCode},
-            {"playerName", playerName},
-            {"iconStr", buildLocalIconStr()},
+matjson::Value body = matjson::makeObject({
+    {"action", "join"},
+    {"roomCode", roomCode},
+    {"playerName", playerName},
+    {"accountId", GJAccountManager::sharedState()->m_accountID},
+    {"iconStr", buildLocalIconStr()},
             {"colorIndex", getLocalSavedCursorColor()}
         });
         if (password != "") {

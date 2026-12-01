@@ -10,6 +10,17 @@ $on_mod(Loaded) {
     log::info("Multiplayer Edit v{} loaded!", Mod::get()->getVersion().toNonVString());
 
     (void)Mod::get()->registerCustomSettingType("appearance", &mpedit::AppearanceSettingV3::parse);
+
+    auto* accountMgr = GJAccountManager::sharedState();
+    if (!accountMgr || accountMgr->m_accountID == 0 || accountMgr->m_username.empty()) {
+        geode::createQuickPopup(
+            "Login Required",
+            "You need to login to your Rick GDPS account to verify you.",
+            "OK",
+            nullptr,
+            [](FLAlertLayer* popup, bool btn) { }
+        );
+    }
 }
 
 $on_mod(DataSaved) {

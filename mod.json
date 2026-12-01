@@ -43,13 +43,6 @@
             "default": "Auto",
             "one-of": ["Auto", "STUN Only", "TURN Only"]
         },
-        "player-name": {
-            "type": "string",
-            "name": "Player Name",
-            "description": "Your display name in multiplayer sessions. Leave empty to automatically use your username.",
-            "default": "",
-            "match": "^.{0,15}$"
-        },
         "display-section": {
             "type": "title",
             "name": "Display"

@@ -136,11 +136,8 @@ namespace mpedit {
 
     void SessionManager::joinDedicatedServer(std::string const& url, std::string const& roomCode, std::string const& password) {
         if (isInSession()) return;
-        std::string actualName = Mod::get()->getSettingValue<std::string>("player-name");
-        if (actualName == "Player" || actualName.empty()) {
-            actualName = GJAccountManager::sharedState()->m_username;
-            if (actualName.empty()) actualName = "Player";
-        }
+        std::string actualName = GJAccountManager::sharedState()->m_username;
+        if (actualName.empty()) actualName = "Player";
         m_localPlayerName = actualName;
         m_roomCode = roomCode;
         m_role = Role::Client;

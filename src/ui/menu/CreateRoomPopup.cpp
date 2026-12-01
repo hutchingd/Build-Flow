@@ -139,7 +139,7 @@ namespace mpedit {
         settings.isPrivate = m_privateToggle->isToggled();
         settings.defaultViewOnly = m_viewOnlyToggle->isToggled();
         
-        SessionManager::get().hostSession(Mod::get()->getSettingValue<std::string>("player-name"), settings);
+        SessionManager::get().hostSession(GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, settings);
         
         auto parent = m_parentPopup;
         this->onClose(nullptr);

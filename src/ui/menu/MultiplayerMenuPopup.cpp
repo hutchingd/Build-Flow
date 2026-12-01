@@ -63,7 +63,7 @@ namespace mpedit {
                 else if (wsUrl.starts_with("https://")) wsUrl.replace(0, 8, "wss://");
                 SessionManager::get().joinDedicatedServer(wsUrl, m_room.roomCode, pwd);
             } else {
-                SessionManager::get().joinSession(m_room.roomCode, Mod::get()->getSettingValue<std::string>("player-name"), pwd);
+                SessionManager::get().joinSession(m_room.roomCode, GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, pwd);
             }
             auto parent = m_parent;
             this->onClose(nullptr);
@@ -2149,7 +2149,7 @@ namespace mpedit {
             this->onRefresh(nullptr);
             return;
         }
-        SessionManager::get().joinSession(code, Mod::get()->getSettingValue<std::string>("player-name"), "");
+        SessionManager::get().joinSession(code, GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, "");
         this->onConnecting();
     }
 
@@ -2545,7 +2545,7 @@ namespace mpedit {
                 else if (wsUrl.starts_with("https://")) wsUrl.replace(0, 8, "wss://");
                 SessionManager::get().joinDedicatedServer(wsUrl, room.roomCode, "");
             } else {
-                SessionManager::get().joinSession(room.roomCode, Mod::get()->getSettingValue<std::string>("player-name"), "");
+                SessionManager::get().joinSession(room.roomCode, GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, "");
             }
             this->onConnecting();
         }
