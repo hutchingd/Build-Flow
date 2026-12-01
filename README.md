@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/header.png" alt="Build Flow" width="650" />
+  <img src="https://raw.githubusercontent.com/hutchingd/Build-Flow/refs/heads/main/logo.png" alt="Build Flow" width="650" />
   <br />
   <sub>Logo &amp; header artwork by <a href="https://github.com/ArthurSimin">ArthurSimin</a></sub>
 </p>
