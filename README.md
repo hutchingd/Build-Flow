@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hutchingd/Build-Flow/refs/heads/main/logo.png" alt="Build Flow" width="650" />
+  <img src="https://github.com/hutchingd/Build-Flow/raw/refs/heads/main/assets/New%20Project%2015%20%5B00D1215%5D.png" alt="Build Flow" width="650" />
   <br />
 
 Build Flow is real-time collaborative level editing for Geometry Dash, designed for RGDPS users. Host a session, invite your friends with a room code, and build levels together in real-time.
