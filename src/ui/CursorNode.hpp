@@ -22,6 +22,7 @@ namespace mpedit {
             SimplePlayer* waveCursor = nullptr;
             cocos2d::CCSprite* lockIcon = nullptr;
             std::string lastStatus;
+            std::string lastName;
             float targetX = 0.f;
             float targetY = 0.f;
             float target2X = 0.f;

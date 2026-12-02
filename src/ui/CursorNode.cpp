@@ -121,6 +121,7 @@ namespace mpedit {
                 auto color3 = getPlayerEffectiveColor(player.colorIndex, player.iconStr);
 
                 pc.label = CCLabelBMFont::create(player.name.c_str(), "chatFont.fnt");
+                pc.lastName = player.name;
                 if (player.id == localId) {
                     pc.drawNode->setVisible(false);
                     pc.label->setVisible(false);
@@ -160,7 +161,10 @@ namespace mpedit {
             
             pc.drawNode->setPosition({newX, newY});
 
-            pc.label->setString(player.name.c_str());
+            if (pc.lastName != player.name) {
+                pc.lastName = player.name;
+                pc.label->setString(player.name.c_str());
+            }
 
             if (player.isViewOnly) {
                 if (!pc.lockIcon) {

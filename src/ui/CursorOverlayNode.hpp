@@ -36,6 +36,9 @@ namespace mpedit {
 
         std::unordered_map<int, std::vector<BubbleItem>> m_bubbles;
         std::unordered_map<int, EdgeIndicator> m_indicators;
+        bool m_showBubbles = true;
+        bool m_showIndicators = true;
+        float m_settingsTimer = 0.f;
 
         bool init() override;
         void update(float dt) override;

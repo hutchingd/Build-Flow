@@ -77,6 +77,8 @@ namespace mpedit {
             this->addBubble(msg.playerId, msg.message);
         });
 
+        m_showBubbles = Mod::get()->getSettingValue<bool>("show-chat-bubbles");
+        m_showIndicators = Mod::get()->getSettingValue<bool>("show-offscreen-indicators");
         this->scheduleUpdate();
         return true;
     }
@@ -167,8 +169,14 @@ namespace mpedit {
         auto* editor = LevelEditorLayer::get();
         if (!editor || !editor->m_objectLayer) return;
 
-        bool showBubbles = Mod::get()->getSettingValue<bool>("show-chat-bubbles");
-        bool showIndicators = Mod::get()->getSettingValue<bool>("show-offscreen-indicators");
+        m_settingsTimer += dt;
+        if (m_settingsTimer >= 1.f) {
+            m_settingsTimer = 0.f;
+            m_showBubbles = Mod::get()->getSettingValue<bool>("show-chat-bubbles");
+            m_showIndicators = Mod::get()->getSettingValue<bool>("show-offscreen-indicators");
+        }
+        bool showBubbles = m_showBubbles;
+        bool showIndicators = m_showIndicators;
 
         auto winSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
         float minX = 10.f;

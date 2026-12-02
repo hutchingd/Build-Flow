@@ -614,6 +614,13 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         bool m_wasPlaytesting = false;
         std::unordered_set<int> m_syncedPlayers;
 
+        // Multiplayer UI nodes (created only when in session)
+        UpdateHelperNode* m_networkUpdateHelper = nullptr;
+        SessionStatusNode* m_sessionStatusNode = nullptr;
+        ChatFeedNode* m_chatFeedNode = nullptr;
+        CursorOverlayNode* m_cursorOverlayNode = nullptr;
+        CursorNode* m_cursorNode = nullptr;
+
         ~Fields() {
             auto& session = SessionManager::get();
             if (session.isInSession()) {
@@ -697,10 +704,63 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         SessionManager::get().onSessionStarted(this, [this]() {
             m_fields->m_syncedPlayers.clear();
             registerHostExistingObjects(this);
+
+            // Create multiplayer UI nodes only when session starts
+            auto* helper = UpdateHelperNode::create([this](float dt) {
+                this->networkUpdate(dt);
+            }, 0.05f);
+            if (helper) {
+                helper->setID("network-update-helper"_spr);
+                this->addChild(helper);
+                m_fields->m_networkUpdateHelper = helper;
+            }
+
+            auto* status = SessionStatusNode::create();
+            status->setID("session-status"_spr);
+            this->addChild(status, 1000);
+            m_fields->m_sessionStatusNode = status;
+
+            auto* chatFeed = ChatFeedNode::create();
+            chatFeed->setID("chat-feed"_spr);
+            this->addChild(chatFeed, 1000);
+            m_fields->m_chatFeedNode = chatFeed;
+
+            auto* cursorOverlay = CursorOverlayNode::create();
+            cursorOverlay->setID("cursor-overlay-node"_spr);
+            int uiZ = this->m_editorUI ? this->m_editorUI->getZOrder() : 100;
+            this->addChild(cursorOverlay, uiZ > 2 ? uiZ - 1 : 10);
+            m_fields->m_cursorOverlayNode = cursorOverlay;
+
+            auto* cursorNode = CursorNode::create();
+            cursorNode->setID("cursor-node"_spr);
+            this->m_objectLayer->addChild(cursorNode, 999);
+            m_fields->m_cursorNode = cursorNode;
         });
 
         SessionManager::get().onSessionEnded(this, [this]() {
             m_fields->m_syncedPlayers.clear();
+
+            // Clean up multiplayer UI nodes when session ends
+            if (m_fields->m_networkUpdateHelper) {
+                m_fields->m_networkUpdateHelper->removeFromParent();
+                m_fields->m_networkUpdateHelper = nullptr;
+            }
+            if (m_fields->m_sessionStatusNode) {
+                m_fields->m_sessionStatusNode->removeFromParent();
+                m_fields->m_sessionStatusNode = nullptr;
+            }
+            if (m_fields->m_chatFeedNode) {
+                m_fields->m_chatFeedNode->removeFromParent();
+                m_fields->m_chatFeedNode = nullptr;
+            }
+            if (m_fields->m_cursorOverlayNode) {
+                m_fields->m_cursorOverlayNode->removeFromParent();
+                m_fields->m_cursorOverlayNode = nullptr;
+            }
+            if (m_fields->m_cursorNode) {
+                m_fields->m_cursorNode->removeFromParent();
+                m_fields->m_cursorNode = nullptr;
+            }
         });
 
         auto& session = SessionManager::get();
@@ -771,31 +831,6 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
             handler.applyPendingSync();
             handler.setEditorForInit(nullptr);
         }
-
-        auto* helper = UpdateHelperNode::create([this](float dt) {
-            this->networkUpdate(dt);
-        }, 0.05f);
-        if (helper) {
-            helper->setID("network-update-helper"_spr);
-            this->addChild(helper);
-        }
-
-        auto* status = SessionStatusNode::create();
-        status->setID("session-status"_spr);
-        this->addChild(status, 1000);
-
-        auto* chatFeed = ChatFeedNode::create();
-        chatFeed->setID("chat-feed"_spr);
-        this->addChild(chatFeed, 1000);
-
-        auto* cursorOverlay = CursorOverlayNode::create();
-        cursorOverlay->setID("cursor-overlay-node"_spr);
-        int uiZ = this->m_editorUI ? this->m_editorUI->getZOrder() : 100;
-        this->addChild(cursorOverlay, uiZ > 2 ? uiZ - 1 : 10);
-
-        auto* cursorNode = CursorNode::create();
-        cursorNode->setID("cursor-node"_spr);
-        this->m_objectLayer->addChild(cursorNode, 999);
 
         return true;
     }
@@ -1233,15 +1268,17 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
             handler.flushQueuedActions();
         }
 
-        handler.updateLocks(dt);
-        MessageBatcher::get().update(dt);
-
-        handler.flushPendingPlacements();
+        if (!isPlaytesting) {
+            handler.updateLocks(dt);
+            MessageBatcher::get().update(dt);
+            handler.flushPendingPlacements();
+        }
 
         m_fields->m_cursorSendTimer += dt;
-        if (m_fields->m_cursorSendTimer >= 0.033f) {
+        if (m_fields->m_cursorSendTimer >= 0.1f) {
             m_fields->m_cursorSendTimer = 0.f;
-            
+            if (session.getPlayers().size() <= 1) return;
+
             if (this->m_objectLayer) {
                 cocos2d::CCPoint levelPos;
                 std::string statusStr = "";
@@ -1499,6 +1536,7 @@ namespace {
 class $modify(MPEditorUI, EditorUI) {
     struct Fields {
         float m_lockRefreshTimer = 0.f;
+        bool m_chatButtonHidden = false;
     };
 
     cocos2d::CCArray* createCustomItems() {
@@ -2003,6 +2041,16 @@ class $modify(MPEditorUI, EditorUI) {
     }
 
     void syncDeselections(float dt) {
+        bool inSession = SessionManager::get().isInSession();
+        if (!inSession) {
+            if (!m_fields->m_chatButtonHidden) {
+                this->updateChatButton();
+                m_fields->m_chatButtonHidden = true;
+            }
+            return;
+        }
+        m_fields->m_chatButtonHidden = false;
+
         if (!this->getChildByIDRecursive("quick-chat-button"_spr)) {
             this->setupChatButton();
         } else {
