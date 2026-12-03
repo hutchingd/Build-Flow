@@ -61,7 +61,7 @@ class $modify(MPEditorPauseLayer, EditorPauseLayer) {
         if (!EditorPauseLayer::init(editor)) return false;
 
         auto* btnSprite = ButtonSprite::create(
-            "Multiplayer Edit", 90, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.45f
+            "Build Flow Edit", 90, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.45f
         );
         auto* btn = CCMenuItemSpriteExtra::create(
             btnSprite,
@@ -262,7 +262,7 @@ class $modify(MPLevelBrowserLayer, LevelBrowserLayer) {
         if (object->m_searchType != SearchType::MyLevels) return true;
 
         auto* btnSprite = ButtonSprite::create(
-            "Multiplayer Edit", 90, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.45f
+            "Build Flow Edit", 90, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.45f
         );
         auto* btn = CCMenuItemSpriteExtra::create(
             btnSprite,
@@ -701,11 +701,9 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
             }
         }
 
-        SessionManager::get().onSessionStarted(this, [this]() {
-            m_fields->m_syncedPlayers.clear();
-            registerHostExistingObjects(this);
+        auto setupMultiplayerNodes = [this]() {
+            if (m_fields->m_networkUpdateHelper) return;
 
-            // Create multiplayer UI nodes only when session starts
             auto* helper = UpdateHelperNode::create([this](float dt) {
                 this->networkUpdate(dt);
             }, 0.05f);
@@ -735,36 +733,30 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
             cursorNode->setID("cursor-node"_spr);
             this->m_objectLayer->addChild(cursorNode, 999);
             m_fields->m_cursorNode = cursorNode;
+        };
+
+        auto teardownMultiplayerNodes = [this]() {
+            m_fields->m_syncedPlayers.clear();
+            if (m_fields->m_networkUpdateHelper) { m_fields->m_networkUpdateHelper->removeFromParent(); m_fields->m_networkUpdateHelper = nullptr; }
+            if (m_fields->m_sessionStatusNode) { m_fields->m_sessionStatusNode->removeFromParent(); m_fields->m_sessionStatusNode = nullptr; }
+            if (m_fields->m_chatFeedNode) { m_fields->m_chatFeedNode->removeFromParent(); m_fields->m_chatFeedNode = nullptr; }
+            if (m_fields->m_cursorOverlayNode) { m_fields->m_cursorOverlayNode->removeFromParent(); m_fields->m_cursorOverlayNode = nullptr; }
+            if (m_fields->m_cursorNode) { m_fields->m_cursorNode->removeFromParent(); m_fields->m_cursorNode = nullptr; }
+        };
+
+        SessionManager::get().onSessionStarted(this, [this, setupMultiplayerNodes]() {
+            m_fields->m_syncedPlayers.clear();
+            registerHostExistingObjects(this);
+            setupMultiplayerNodes();
         });
 
-        SessionManager::get().onSessionEnded(this, [this]() {
-            m_fields->m_syncedPlayers.clear();
-
-            // Clean up multiplayer UI nodes when session ends
-            if (m_fields->m_networkUpdateHelper) {
-                m_fields->m_networkUpdateHelper->removeFromParent();
-                m_fields->m_networkUpdateHelper = nullptr;
-            }
-            if (m_fields->m_sessionStatusNode) {
-                m_fields->m_sessionStatusNode->removeFromParent();
-                m_fields->m_sessionStatusNode = nullptr;
-            }
-            if (m_fields->m_chatFeedNode) {
-                m_fields->m_chatFeedNode->removeFromParent();
-                m_fields->m_chatFeedNode = nullptr;
-            }
-            if (m_fields->m_cursorOverlayNode) {
-                m_fields->m_cursorOverlayNode->removeFromParent();
-                m_fields->m_cursorOverlayNode = nullptr;
-            }
-            if (m_fields->m_cursorNode) {
-                m_fields->m_cursorNode->removeFromParent();
-                m_fields->m_cursorNode = nullptr;
-            }
+        SessionManager::get().onSessionEnded(this, [teardownMultiplayerNodes]() {
+            teardownMultiplayerNodes();
         });
 
         auto& session = SessionManager::get();
         if (session.isInSession()) {
+            setupMultiplayerNodes();
             bool hasPending = handler.hasPendingSync();
 
             if (!hasPending) {
@@ -1275,9 +1267,8 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         }
 
         m_fields->m_cursorSendTimer += dt;
-        if (m_fields->m_cursorSendTimer >= 0.1f) {
+        if (m_fields->m_cursorSendTimer >= 0.033f) {
             m_fields->m_cursorSendTimer = 0.f;
-            if (session.getPlayers().size() <= 1) return;
 
             if (this->m_objectLayer) {
                 cocos2d::CCPoint levelPos;
