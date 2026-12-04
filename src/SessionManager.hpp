@@ -146,6 +146,19 @@ namespace mpedit {
         std::map<void*, ChatCallback> m_onChatMessage;
 
         std::vector<ChatMessage> m_chatHistory;
+
+    public:
+        void setLastJoinTarget(std::string const& roomCode, std::string const& serverUrl, std::string const& password) {
+            m_lastRoomCode = roomCode; m_lastServerUrl = serverUrl; m_lastPassword = password;
+        }
+        std::string const& getLastRoomCode() const { return m_lastRoomCode; }
+        std::string const& getLastServerUrl() const { return m_lastServerUrl; }
+        std::string const& getLastPassword() const { return m_lastPassword; }
+
+    private:
+        std::string m_lastRoomCode;
+        std::string m_lastServerUrl;
+        std::string m_lastPassword;
     };
 
 }

@@ -41,7 +41,11 @@
             "name": "Connection Mode",
             "description": "How to connect to other players. Auto prefers a STUN connection and only uses TURN as a fallback. STUN Only disables TURN. TURN Only should only be used for strict networks.",
             "default": "Auto",
-            "one-of": ["Auto", "STUN Only", "TURN Only"]
+            "one-of": [
+                "Auto",
+                "STUN Only",
+                "TURN Only"
+            ]
         },
         "display-section": {
             "type": "title",
@@ -126,5 +130,12 @@
             "description": "Your private token for uploading and managing levels on the Cloud Server. Get this from the server admin.",
             "default": ""
         }
+    },
+    "resources": {
+        "files": [
+            "resources/sounds/connected.mp3",
+            "resources/sounds/connecting.mp3",
+            "resources/sounds/join_leave.mp3"
+        ]
     }
 }

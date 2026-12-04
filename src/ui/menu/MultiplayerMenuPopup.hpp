@@ -44,6 +44,7 @@ namespace mpedit {
         void onHostForm(cocos2d::CCObject*);
         void onLeave(cocos2d::CCObject*);
         void onChat(cocos2d::CCObject*);
+        void onResync(cocos2d::CCObject*);
         void onDiscord(cocos2d::CCObject*);
         void onPatreon(cocos2d::CCObject*);
         void onCopyCode(cocos2d::CCObject*);

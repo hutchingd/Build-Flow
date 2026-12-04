@@ -2,6 +2,7 @@
 #include "CreateRoomPopup.hpp"
 #include "../../P2PManager.hpp"
 #include "../../BinaryProtocol.hpp"
+#include "../../RemoteActionHandler.hpp"
 #include "../core/BasePopup.hpp"
 #include "../UpdateHelperNode.hpp"
 #include <Geode/ui/TextInput.hpp>
@@ -132,7 +133,7 @@ namespace mpedit {
             }
 
             auto msg = fmt::format(
-                "A <cy>new version</c> of Multiplayer Edit is available!\n\n"
+                "A <cy>new version</c> of Build Flow Edit is available!\n\n"
                 "Your version: <cg>{}</c>\n"
                 "Latest version: <cy>{}</c>\n\n"
                 "Consider joining our <cl>Discord server</c> to stay\n"
@@ -252,7 +253,7 @@ namespace mpedit {
 
                     if (m_textArea) {
                         m_textArea->setString(fmt::format(
-                            "Multiplayer Edit has been updated to <cg>{}</c>!\n\n"
+                            "Build Flow Edit has been updated to <cg>{}</c>!\n\n"
                             "Restart Geometry Dash now to apply the update?",
                             m_latestVer
                         ));
@@ -308,7 +309,7 @@ namespace mpedit {
             }
 
             std::string msg = 
-                "Multiplayer Edit relies on <cy>community funding</c>\n"
+                "Build Flow Edit relies on <cy>community funding</c>\n"
                 "for active development.\n\n"
                 "Without enough support on <cr>Patreon</c>, development\n"
                 "and servers will unfortunately have to stop.\n\n"
@@ -418,21 +419,7 @@ namespace mpedit {
     };
 
     static void showPatreonNoticeInternal() {
-        if (Mod::get()->getSavedValue<bool>("patreon-shown", false)) return;
-
-        if (s_updatePopupOpen) {
-            s_pendingPatreon = true;
-            return;
-        }
-
-        Mod::get()->setSavedValue<bool>("patreon-shown", true);
-        s_patreonShown = true;
-        s_patreonPopupOpen = true;
-        geode::queueInMainThread([]() {
-            if (auto* popup = PatreonPopup::create()) {
-                popup->show();
-            }
-        });
+        // Patreon popup removed.
     }
 
     static geode::async::TaskHolder<geode::utils::web::WebResponse> s_globalUpdateTask;
@@ -441,15 +428,6 @@ namespace mpedit {
     void MultiplayerMenuPopup::checkUpdatesAndPatreon() {
         if (!s_hasCheckedForUpdates && geode::Mod::get()->getSettingValue<bool>("check-updates")) {
             s_hasCheckedForUpdates = true;
-
-            std::thread([]() {
-                std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-                geode::queueInMainThread([]() {
-                    if (!s_updatePopupOpen && !s_patreonShown) {
-                        showPatreonNoticeInternal();
-                    }
-                });
-            }).detach();
 
             auto req = geode::utils::web::WebRequest();
             req.header("User-Agent", "MultiplayerEdit-GeodeMod");
@@ -526,24 +504,15 @@ namespace mpedit {
                         s_updateAvailable = true;
                         s_updateTagName = tagName;
                         s_updateDownloadUrl = downloadUrl;
-                        s_pendingPatreon = true;
-                        if (s_patreonPopupOpen) {
-                            s_pendingUpdate = { tagName, downloadUrl };
-                        } else {
-                            geode::queueInMainThread([tagName, downloadUrl]() {
-                                if (auto* popup = UpdatePopup::create(tagName, downloadUrl)) {
-                                    s_updatePopupOpen = true;
-                                    popup->show();
-                                }
-                            });
-                        }
-                    } else {
-                        showPatreonNoticeInternal();
+                        geode::queueInMainThread([tagName, downloadUrl]() {
+                            if (auto* popup = UpdatePopup::create(tagName, downloadUrl)) {
+                                s_updatePopupOpen = true;
+                                popup->show();
+                            }
+                        });
                     }
                 }
             );
-        } else {
-            showPatreonNoticeInternal();
         }
     }
 
@@ -1792,7 +1761,7 @@ namespace mpedit {
         if (!BasePopup::init(420.f, 280.f)) return false;
         s_instance = this;
         
-        this->setTitle("Multiplayer Edit");
+        this->setTitle("Build Flow Edit");
         if (m_title) {
             m_title->setPositionY(this->top() - 15.f);
             m_title->setScale(0.85f);
@@ -1972,13 +1941,6 @@ namespace mpedit {
         auto discordBtn = CCMenuItemSpriteExtra::create(discordSpr, this, menu_selector(MultiplayerMenuPopup::onDiscord));
         topMenu->addChild(discordBtn);
 
-        auto patreonIcon = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
-        auto patreonSpr = CircleButtonSprite::create(
-            patreonIcon, CircleBaseColor::Pink, CircleBaseSize::Small
-        );
-        patreonSpr->setScale(0.85f);
-        auto patreonBtn = CCMenuItemSpriteExtra::create(patreonSpr, this, menu_selector(MultiplayerMenuPopup::onPatreon));
-        topMenu->addChild(patreonBtn);
         topMenu->updateLayout();
 
         m_browserUiNode = CCNode::create();
@@ -2149,8 +2111,38 @@ namespace mpedit {
             this->onRefresh(nullptr);
             return;
         }
-        SessionManager::get().joinSession(code, GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, "");
-        this->onConnecting();
+
+        auto doJoin = [this, code]() {
+            SessionManager::get().joinSession(code, GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, "");
+            this->onConnecting();
+        };
+
+        geode::Ref<MultiplayerMenuPopup> safeThis = this;
+        auto localVer = geode::Mod::get()->getVersion().toVString();
+        P2PManager::get().fetchRooms([safeThis, code, localVer, doJoin](std::vector<P2PManager::RoomInfo> const& rooms) {
+            if (!safeThis) return;
+            for (auto const& room : rooms) {
+                if (room.roomCode == code) {
+                    bool versionsDiffer = !room.version.empty() && room.version != "Unknown" && room.version != localVer;
+                    if (versionsDiffer) {
+                        geode::createQuickPopup(
+                            "Different Version",
+                            fmt::format(
+                                "The version is different between the host and you.\n\nYour version: <cg>{}</c>\nHost version: <cy>{}</c>\n\nDo you still want to join?",
+                                localVer, room.version
+                            ),
+                            "No", "Proceed",
+                            [doJoin](auto, bool btn2) {
+                                if (btn2) doJoin();
+                            }
+                        );
+                        return;
+                    }
+                    break;
+                }
+            }
+            doJoin();
+        });
     }
 
     void MultiplayerMenuPopup::onDedicatedServers(cocos2d::CCObject*) {
@@ -2362,11 +2354,16 @@ namespace mpedit {
         chatSprite->setScale(0.7f);
         auto chatBtn = CCMenuItemSpriteExtra::create(chatSprite, this, menu_selector(MultiplayerMenuPopup::onChat));
         chatBtn->setPosition({60.f, 0.f});
+        auto resyncSprite = ButtonSprite::create("Resync", "goldFont.fnt", "GJ_button_02.png", 0.8f);
+        resyncSprite->setScale(0.7f);
+        auto resyncBtn = CCMenuItemSpriteExtra::create(resyncSprite, this, menu_selector(MultiplayerMenuPopup::onResync));
+        resyncBtn->setPosition({132.f, 0.f});
 
         auto leaveMenu = CCMenu::create();
         leaveMenu->setPosition(this->fromBottomLeft(35.f, 25.f));
         leaveMenu->addChild(leaveBtn);
         leaveMenu->addChild(chatBtn);
+        leaveMenu->addChild(resyncBtn);
 
         m_sessionUiNode->addChild(leaveMenu);
 
@@ -2399,6 +2396,31 @@ namespace mpedit {
 
     void MultiplayerMenuPopup::onRollback(CCObject*) {
         RollbackPopup::create()->show();
+    }
+
+    void MultiplayerMenuPopup::onResync(CCObject*) {
+        auto& session = SessionManager::get();
+        auto& net = P2PManager::get();
+        if (!session.isInSession() || !net.isConnected()) {
+            geode::Notification::create("Not connected to a session", geode::NotificationIcon::Error)->show();
+            return;
+        }
+
+        if (session.getRole() == SessionManager::Role::Host) {
+            // Host is source of truth; resend a snapshot to connected peers by forcing a local sync broadcast if in editor.
+            if (LevelEditorLayer::get()) {
+                RemoteActionHandler::get().sendSnapshotToServer();
+                geode::Notification::create("Resync snapshot sent", geode::NotificationIcon::Success)->show();
+            } else {
+                geode::Notification::create("Open a level in the editor to send a resync snapshot", geode::NotificationIcon::Warning)->show();
+            }
+            return;
+        }
+
+        // Client: request a fresh snapshot from host/server.
+        auto msg = proto::serializeRequestSnapshot();
+        net.sendTo(0, msg, ChannelType::Reliable);
+        geode::Notification::create("Requested resync from host", geode::NotificationIcon::Info)->show();
     }
 
     void MultiplayerMenuPopup::onChat(CCObject*) {
@@ -2461,7 +2483,7 @@ namespace mpedit {
     void MultiplayerMenuPopup::onDiscord(CCObject*) {
         createQuickPopup(
             "Discord",
-            "Join the <cy>Multiplayer Edit</c> Discord server?",
+            "Join the <cy>Build Flow Edit</c> Discord server?",
             "Cancel", "Join",
             [](auto, bool btn2) {
                 if (btn2) geode::utils::web::openLinkInBrowser("https://discord.gg/mdsuxYu2YP");
@@ -2534,21 +2556,43 @@ namespace mpedit {
     }
 
     void MultiplayerMenuPopup::onJoinRoom(P2PManager::RoomInfo const& room) {
-        m_lastJoinCode = room.roomCode;
-        m_lastServerUrl = room.serverUrl;
-        if (room.hasPassword) {
-            promptPassword(room);
-        } else {
-            if (room.serverUrl.starts_with("ws://") || room.serverUrl.starts_with("wss://") || room.serverUrl.starts_with("http://") || room.serverUrl.starts_with("https://")) {
-                std::string wsUrl = room.serverUrl;
-                if (wsUrl.starts_with("http://")) wsUrl.replace(0, 7, "ws://");
-                else if (wsUrl.starts_with("https://")) wsUrl.replace(0, 8, "wss://");
-                SessionManager::get().joinDedicatedServer(wsUrl, room.roomCode, "");
+        auto doJoin = [this, room]() {
+            m_lastJoinCode = room.roomCode;
+            m_lastServerUrl = room.serverUrl;
+            if (room.hasPassword) {
+                promptPassword(room);
             } else {
-                SessionManager::get().joinSession(room.roomCode, GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, "");
+                if (room.serverUrl.starts_with("ws://") || room.serverUrl.starts_with("wss://") || room.serverUrl.starts_with("http://") || room.serverUrl.starts_with("https://")) {
+                    std::string wsUrl = room.serverUrl;
+                    if (wsUrl.starts_with("http://")) wsUrl.replace(0, 7, "ws://");
+                    else if (wsUrl.starts_with("https://")) wsUrl.replace(0, 8, "wss://");
+                    SessionManager::get().joinDedicatedServer(wsUrl, room.roomCode, "");
+                } else {
+                    SessionManager::get().joinSession(room.roomCode, GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, "");
+                }
+                this->onConnecting();
             }
-            this->onConnecting();
+        };
+
+        auto localVer = geode::Mod::get()->getVersion().toVString();
+        auto hostVer = room.version;
+        bool versionsDiffer = !hostVer.empty() && hostVer != "Unknown" && hostVer != localVer;
+        if (versionsDiffer) {
+            geode::createQuickPopup(
+                "Different Version",
+                fmt::format(
+                    "The version is different between the host and you.\n\nYour version: <cg>{}</c>\nHost version: <cy>{}</c>\n\nDo you still want to join?",
+                    localVer, hostVer
+                ),
+                "No", "Proceed",
+                [doJoin](auto, bool btn2) {
+                    if (btn2) doJoin();
+                }
+            );
+            return;
         }
+
+        doJoin();
     }
 
     void MultiplayerMenuPopup::promptPassword(P2PManager::RoomInfo const& room) {

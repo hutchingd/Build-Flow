@@ -76,14 +76,16 @@ namespace mpedit {
         float cursorX = padX;
 
         item.icon = SimplePlayer::create(app.cubeFrame);
-        item.icon->setColor(col1);
-        item.icon->setSecondColor(col2);
-        if (app.glow) {
-            item.icon->setGlowOutline(glowCol);
-        } else {
-            item.icon->disableGlowOutline();
+        if (item.icon) {
+            item.icon->setColor(col1);
+            item.icon->setSecondColor(col2);
+            if (app.glow) {
+                item.icon->setGlowOutline(glowCol);
+            } else {
+                item.icon->disableGlowOutline();
+            }
+            item.icon->setScale(0.36f);
         }
-        item.icon->setScale(0.36f);
         float iconW = 14.f;
         cursorX += iconW * 0.5f;
         float iconX = cursorX;
@@ -115,7 +117,16 @@ namespace mpedit {
         item.msgLabel->setScale(fontScale);
         item.msgLabel->setMaxWidth(maxMsgW / fontScale);
         item.msgLabel->setBreakWords(true);
-        item.msgLabel->setColor({255, 255, 255});
+        cocos2d::ccColor3B msgColor = {255, 255, 255};
+        auto localName = session.getLocalPlayerName();
+        if (!localName.empty()) {
+            auto lowerMsg = geode::utils::string::toLower(message);
+            auto lowerName = geode::utils::string::toLower(localName);
+            if (lowerMsg.find("@" + lowerName) != std::string::npos || lowerMsg.find(lowerName) != std::string::npos) {
+                msgColor = {255, 240, 120};
+            }
+        }
+        item.msgLabel->setColor(msgColor);
         item.msgLabel->setAnchorPoint({0.f, 0.5f});
         item.msgLabel->setPositionX(cursorX);
 
@@ -136,8 +147,10 @@ namespace mpedit {
         item.bg->setOpacity(140);
         item.root->addChild(item.bg, 0);
 
-        item.icon->setPosition({iconX, midY});
-        item.root->addChild(item.icon, 1);
+        if (item.icon) {
+            item.icon->setPosition({iconX, midY});
+            item.root->addChild(item.icon, 1);
+        }
 
         if (item.hostLabel) {
             item.hostLabel->setPositionY(midY);

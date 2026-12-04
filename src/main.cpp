@@ -7,7 +7,7 @@
 using namespace geode::prelude;
 
 $on_mod(Loaded) {
-    log::info("Multiplayer Edit v{} loaded!", Mod::get()->getVersion().toNonVString());
+    log::info("Build Flow Edit v{} loaded!", Mod::get()->getVersion().toNonVString());
 
     (void)Mod::get()->registerCustomSettingType("appearance", &mpedit::AppearanceSettingV3::parse);
 

@@ -169,10 +169,14 @@ namespace mpedit {
             if (player.isViewOnly) {
                 if (!pc.lockIcon) {
                     pc.lockIcon = cocos2d::CCSprite::createWithSpriteFrameName("GJ_lock_001.png");
-                    pc.lockIcon->setScale(0.4f);
-                    this->addChild(pc.lockIcon, 10);
+                    if (pc.lockIcon) {
+                        pc.lockIcon->setScale(0.4f);
+                        this->addChild(pc.lockIcon, 10);
+                    }
                 }
-                pc.lockIcon->setPosition({newX - 12.f, newY + 12.f});
+                if (pc.lockIcon) {
+                    pc.lockIcon->setPosition({newX - 12.f, newY + 12.f});
+                }
             } else if (pc.lockIcon) {
                 pc.lockIcon->removeFromParent();
                 pc.lockIcon = nullptr;
@@ -362,11 +366,18 @@ namespace mpedit {
                 
                 if (!pc.playtestIcon) {
                     pc.playtestIcon = SimplePlayer::create(1);
-                    this->addChild(pc.playtestIcon);
-                    
-                    pc.playtestInnerCube = SimplePlayer::create(1);
-                    pc.playtestInnerCube->setScale(0.55f);
-                    pc.playtestIcon->addChild(pc.playtestInnerCube, -1);
+                    if (pc.playtestIcon) {
+                        this->addChild(pc.playtestIcon);
+                        pc.playtestInnerCube = SimplePlayer::create(1);
+                        if (pc.playtestInnerCube) {
+                            pc.playtestInnerCube->setScale(0.55f);
+                            pc.playtestIcon->addChild(pc.playtestInnerCube, -1);
+                        }
+                    }
+                }
+
+                if (!pc.playtestIcon) {
+                    continue;
                 }
                 
                 bool isLocal = (player.id == localId);
@@ -382,19 +393,24 @@ namespace mpedit {
                 if (isDual) {
                     if (!pc.playtestIcon2) {
                         pc.playtestIcon2 = SimplePlayer::create(1);
-                        this->addChild(pc.playtestIcon2);
-                        
-                        pc.playtestInnerCube2 = SimplePlayer::create(1);
-                        pc.playtestInnerCube2->setScale(0.55f);
-                        pc.playtestIcon2->addChild(pc.playtestInnerCube2, -1);
+                        if (pc.playtestIcon2) {
+                            this->addChild(pc.playtestIcon2);
+                            pc.playtestInnerCube2 = SimplePlayer::create(1);
+                            if (pc.playtestInnerCube2) {
+                                pc.playtestInnerCube2->setScale(0.55f);
+                                pc.playtestIcon2->addChild(pc.playtestInnerCube2, -1);
+                            }
+                        }
                     }
-                    pc.playtestIcon2->setVisible(!isLocal);
-                    pc.playtestIcon2->setPosition({new2X, new2Y});
-                    pc.playtestIcon2->setRotation(p2Rot);
-                    
-                    float p2BaseScale = p2Mini ? 0.6f : 1.0f;
-                    pc.playtestIcon2->setScaleX(p2IsFacingLeft ? -p2BaseScale : p2BaseScale);
-                    pc.playtestIcon2->setScaleY(p2UpsideDown ? -p2BaseScale : p2BaseScale);
+                    if (pc.playtestIcon2) {
+                        pc.playtestIcon2->setVisible(!isLocal);
+                        pc.playtestIcon2->setPosition({new2X, new2Y});
+                        pc.playtestIcon2->setRotation(p2Rot);
+                        
+                        float p2BaseScale = p2Mini ? 0.6f : 1.0f;
+                        pc.playtestIcon2->setScaleX(p2IsFacingLeft ? -p2BaseScale : p2BaseScale);
+                        pc.playtestIcon2->setScaleY(p2UpsideDown ? -p2BaseScale : p2BaseScale);
+                    }
                 } else if (pc.playtestIcon2) {
                     pc.playtestIcon2->setVisible(false);
                 }
@@ -537,25 +553,29 @@ namespace mpedit {
                     pc.drawNode->setVisible(false);
                     if (!pc.waveCursor) {
                         pc.waveCursor = SimplePlayer::create(app.waveFrame);
-                        this->addChild(pc.waveCursor);
-                    }
-                    pc.waveCursor->setVisible(isVisible);
-                    if (isVisible) {
-                        pc.waveCursor->updatePlayerFrame(app.waveFrame, IconType::Wave);
-                        auto* gm = GameManager::sharedState();
-                        if (gm) {
-                            auto c1 = gm->colorForIdx(app.col1);
-                            auto c2 = gm->colorForIdx(app.col2);
-                            pc.waveCursor->setColors(c1, c2);
-                            if (app.glow) {
-                                pc.waveCursor->setGlowOutline(gm->colorForIdx(app.glowCol));
-                            } else {
-                                pc.waveCursor->disableGlowOutline();
-                            }
+                        if (pc.waveCursor) {
+                            this->addChild(pc.waveCursor);
                         }
-                        pc.waveCursor->setScale(1.0f);
-                        pc.waveCursor->setRotation(-135.f);
-                        pc.waveCursor->setPosition({newX + 11.f, newY - 11.f});
+                    }
+                    if (pc.waveCursor) {
+                        pc.waveCursor->setVisible(isVisible);
+                        if (isVisible) {
+                            pc.waveCursor->updatePlayerFrame(app.waveFrame, IconType::Wave);
+                            auto* gm = GameManager::sharedState();
+                            if (gm) {
+                                auto c1 = gm->colorForIdx(app.col1);
+                                auto c2 = gm->colorForIdx(app.col2);
+                                pc.waveCursor->setColors(c1, c2);
+                                if (app.glow) {
+                                    pc.waveCursor->setGlowOutline(gm->colorForIdx(app.glowCol));
+                                } else {
+                                    pc.waveCursor->disableGlowOutline();
+                                }
+                            }
+                            pc.waveCursor->setScale(1.0f);
+                            pc.waveCursor->setRotation(-135.f);
+                            pc.waveCursor->setPosition({newX + 11.f, newY - 11.f});
+                        }
                     }
                 } else {
                     if (pc.waveCursor) {

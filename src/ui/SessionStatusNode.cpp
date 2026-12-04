@@ -70,14 +70,21 @@ namespace mpedit {
         ccColor3B color;
 
         switch (state) {
-            case P2PManager::State::Connected:
+            case P2PManager::State::Connected: {
+                std::string role = (session.getRole() == SessionManager::Role::Host) ? "Host" : "Client";
+                auto conn = net.getConnectionType(session.getLocalPlayerId());
+                if (conn.empty() && session.getRole() == SessionManager::Role::Host) conn = "HOST";
+                if (conn.empty()) conn = "P2P";
                 statusText = fmt::format(
-                    "MP: {} ({} players)",
+                    "MP: {} ({} players) [{} | {}]",
                     roomCode,
-                    playerCount
+                    playerCount,
+                    role,
+                    conn
                 );
                 color = {100, 255, 100};
                 break;
+            }
 
             case P2PManager::State::Connecting:
             case P2PManager::State::Reconnecting:

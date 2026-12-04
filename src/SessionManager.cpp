@@ -2,6 +2,8 @@
 #include "P2PManager.hpp"
 #include "RevertManager.hpp"
 #include "utils/ChatFilter.hpp"
+#include "utils/SoundManager.hpp"
+#include "ui/menu/ReconnectPopup.hpp"
 #include "utils/ColorPalette.hpp"
 #include "RemoteActionHandler.hpp"
 #include "BinaryProtocol.hpp"
@@ -115,6 +117,7 @@ namespace mpedit {
             log::warn("SessionManager: Already in a session");
             return;
         }
+        setLastJoinTarget(roomCode, "", password);
 
         std::string actualName = playerName;
         if (actualName == "Player" || actualName.empty()) {
@@ -136,6 +139,7 @@ namespace mpedit {
 
     void SessionManager::joinDedicatedServer(std::string const& url, std::string const& roomCode, std::string const& password) {
         if (isInSession()) return;
+        setLastJoinTarget(roomCode, url, password);
         std::string actualName = GJAccountManager::sharedState()->m_username;
         if (actualName.empty()) actualName = "Player";
         m_localPlayerName = actualName;
@@ -400,6 +404,9 @@ namespace mpedit {
             self.iconStr = buildLocalIconStr();
             m_players.push_back(self);
 
+            SoundManager::get().preload();
+            SoundManager::get().playConnected();
+
             auto callbacks = m_onSessionStarted;
             for (auto& [id, cb] : callbacks) cb();
         });
@@ -426,6 +433,7 @@ namespace mpedit {
             auto callbacks = m_onPlayerJoined;
             for (auto& [id, cb] : callbacks) cb(info);
             
+            SoundManager::get().playJoinLeave();
             geode::queueInMainThread([filteredName] {
                 geode::Notification::create(filteredName + " joined", cocos2d::CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png"))->show();
             });
@@ -474,6 +482,7 @@ namespace mpedit {
             auto callbacks = m_onPlayerJoined;
             for (auto& [id, cb] : callbacks) cb(info);
 
+            SoundManager::get().playJoinLeave();
             geode::queueInMainThread([msg] {
                 geode::Notification::create(msg.name + " joined", cocos2d::CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png"))->show();
             });
@@ -494,12 +503,38 @@ namespace mpedit {
                 auto callbacks = m_onPlayerLeft;
                 for (auto& [id, cb] : callbacks) cb(leftPlayer);
 
+                SoundManager::get().playJoinLeave();
+                SoundManager::get().playJoinLeave();
                 geode::queueInMainThread([leftPlayer] {
                     geode::Notification::create(leftPlayer.name + " left", cocos2d::CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png"))->show();
                 });
             }
         });
 
+
+        net.onError([this](std::string const& err) {
+            if (m_role != Role::Client) return;
+            auto room = m_lastRoomCode;
+            auto server = m_lastServerUrl;
+            auto pass = m_lastPassword;
+            geode::queueInMainThread([room, server, pass, err]() {
+                if (P2PManager::get().isConnected()) return;
+                if (auto* scene = cocos2d::CCDirector::sharedDirector()->getRunningScene()) {
+                    if (scene->getChildByID("bf-reconnect-popup"_spr)) return;
+                }
+                if (SessionManager::get().isInSession()) {
+                    SessionManager::get().leaveSession();
+                }
+                SessionManager::get().setLastJoinTarget(room, server, pass);
+                SoundManager::get().playConnecting();
+                auto popup = ReconnectPopup::create();
+                if (popup) {
+                    popup->setID("bf-reconnect-popup"_spr);
+                    popup->show();
+                }
+                geode::Notification::create("Disconnected: " + err, geode::NotificationIcon::Warning)->show();
+            });
+        });
 
         net.onPeerDisconnected([this](int playerId) {
             PlayerInfo leftPlayer;
