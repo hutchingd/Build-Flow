@@ -2,9 +2,11 @@
   <img src="https://github.com/hutchingd/Build-Flow/raw/refs/heads/main/assets/New%20Project%2015%20%5B00D1215%5D.png" alt="Build Flow" width="650" />
   <br />
 
-Build Flow is real-time collaborative level editing for Geometry Dash, designed for RGDPS users. Host a session, invite your friends with a room code, and build levels together in real-time.
+Build Flow is a real-time collaborative level editor mod for Geometry Dash, designed for **RGD (Rick GDPS)**. This version is a modified build for the RGDPS community.
 
-## [Join the Official Discord Server!](https://discord.gg/rickgdps10)
+Host a session, invite your friends with a room code, and build levels together in real-time.
+
+## [Join the RGD Discord Server!](https://discord.gg/rickgdps10)
 
 ## Features
 
@@ -12,7 +14,7 @@ Build Flow is real-time collaborative level editing for Geometry Dash, designed 
 - **Instant Synchronization:** Placement, deletion, rotation, scaling, and movement are updated across all connected clients.
 - **Isolated Undo/Redo Stacks:** Action history is tracked per player, meaning your undo/redo actions won't overwrite other players' actions.
 - **Player Cursors & Badges:** Track player movements live in the editor. Badges display next to player cursors showing the specific object they currently have selected.
-- **Playtesting icon Sync:** Watch players playtest in the editor.
+- **Playtesting Icon Sync:** Watch players playtest in the editor.
 - **Smart Object Locking:** Automatically locks selected objects to prevent multiple players from editing the same objects, ensuring no race conditions or crashes.
 - **Session HUD & Player List:** Keep track of room details with a player list and status overlay showing the active session code. You can also see player cube icons next to their names.
 - **In-Game Chat:** Press `/` to quickly send a message in the editor, or use the full chat menu. Messages appear directly above your cursor.
@@ -25,7 +27,7 @@ Build Flow is real-time collaborative level editing for Geometry Dash, designed 
 ### Installation
 
 1. Make sure you have [Geode](https://geode-sdk.org/) installed.
-2. Go to the [Releases page](https://github.com/BuildFlow/BuildFlow/releases) and download the latest `.geode` file.
+2. Download the latest `.geode` file from the [Releases page](https://github.com/hutchingd/Build-Flow/releases).
 3. Place the `.geode` file in your Geometry Dash `geode/mods/` folder.
 4. Restart Geometry Dash.
 
@@ -39,8 +41,8 @@ Build Flow is real-time collaborative level editing for Geometry Dash, designed 
 You'll need the [Geode SDK and CLI](https://docs.geode-sdk.org/).
 
 ```sh
-git clone https://github.com/BuildFlow/BuildFlow.git
-cd BuildFlow
+git clone https://github.com/hutchingd/Build-Flow.git
+cd Build-Flow
 geode build
 ```
 
@@ -52,8 +54,7 @@ geode build --platform android64
 
 ## Credits
 
+- [xXoanon](https://github.com/xXoanon) — original code author (original MultiplayerEdit / Build Flow base)
+- DanzGames — credits/contributions
+- ItzApril28 — credits/contributions
 - Logo & header artwork by [ArthurSimin](https://github.com/ArthurSimin)
-
-## Support Development
-
-If you enjoy this mod or any of my other projects, consider supporting future development on [Patreon](https://www.patreon.com/c/d050/membership)!
