@@ -8,9 +8,9 @@
     },
     "id": "d050.rgd.buildflow",
     "name": "Build Flow",
-    "version": "v0.7.3",
+    "version": "v1.0.2",
     "developer": "RGDPS Dev Team",
-    "description": "Collaborate with friends in real-time level editing! Host a session and build together.",
+    "description": "Build Flow for RGD (Rick GDPS) \u2014 real-time collaborative level editing. Host a session and build together with friends.",
     "dependencies": {
         "geode.node-ids": ">=1.24.0-beta.1"
     },
@@ -23,13 +23,13 @@
         "content"
     ],
     "links": {
-        "community": "https://discord.gg/mdsuxYu2YP",
-        "source": "https://github.com/xXoanon/MultiplayerEdit",
-        "homepage": "https://d050.vercel.app/"
+        "community": "https://discord.gg/rickgdps10",
+        "source": "https://github.com/hutchingd/Build-Flow",
+        "homepage": "https://rickgdps.xyz/"
     },
     "issues": {
-        "info": "Please report any bugs or crashes on the GitHub issues page.",
-        "url": "https://github.com/xXoanon/MultiplayerEdit/issues"
+        "info": "Please report bugs or crashes on the GitHub issues page.",
+        "url": "https://github.com/hutchingd/Build-Flow/issues"
     },
     "settings": {
         "connection-section": {

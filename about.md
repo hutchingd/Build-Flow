@@ -26,8 +26,14 @@ This mod establishes direct Peer-to-Peer (P2P) connections between players using
 
 ## Credits
 
+- [xXoanon](https://github.com/xXoanon) — original code author (original MultiplayerEdit / Build Flow base)
+- DanzGames — credits/contributions
+- ItzApril28 — credits/contributions
 - Logo & header artwork by [ArthurSimin](https://github.com/ArthurSimin)
 
 ## Support
 
-If you enjoy this mod and want to support my work, you can do so on my [Patreon](https://www.patreon.com/cw/d050/membership)!
+If you enjoy this mod and want to support the original author, you can donate on Patreon:
+[https://www.patreon.com/cw/d050/membership](https://www.patreon.com/cw/d050/membership)
+
+Thank you!

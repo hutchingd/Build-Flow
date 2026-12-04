@@ -21,7 +21,6 @@ namespace mpedit {
         geode::ScrollLayer* m_scrollLayer = nullptr;
         
         CCMenuItemSpriteExtra* m_hostBtn = nullptr;
-        CCMenuItemSpriteExtra* m_headerUpdateBtn = nullptr;
         geode::TextInput* m_codeInput = nullptr;
         cocos2d::CCNode* m_browserUiNode = nullptr;
         std::string m_lastJoinCode;

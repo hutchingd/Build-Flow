@@ -406,6 +406,9 @@ namespace mpedit {
 
             SoundManager::get().preload();
             SoundManager::get().playConnected();
+            geode::queueInMainThread([]() {
+                geode::Notification::create("Connected to server", cocos2d::CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png"))->show();
+            });
 
             auto callbacks = m_onSessionStarted;
             for (auto& [id, cb] : callbacks) cb();
@@ -513,7 +516,21 @@ namespace mpedit {
 
 
         net.onError([this](std::string const& err) {
-            if (m_role != Role::Client) return;
+            if (m_role != Role::Client) {
+                geode::queueInMainThread([err]() {
+                    std::string reason;
+                    auto lower = geode::utils::string::toLower(err);
+                    if (lower.find("internet") != std::string::npos || lower.find("network") != std::string::npos || lower.find("offline") != std::string::npos) {
+                        reason = "No internet connection detected.";
+                    } else if (lower.find("timeout") != std::string::npos || lower.find("ping") != std::string::npos || lower.find("disconnect") != std::string::npos) {
+                        reason = "High ping / unstable connection.";
+                    } else {
+                        reason = err.empty() ? "Connection issue detected." : err;
+                    }
+                    geode::Notification::create("Reconnecting... " + reason, geode::NotificationIcon::Error)->show();
+                });
+                return;
+            }
             auto room = m_lastRoomCode;
             auto server = m_lastServerUrl;
             auto pass = m_lastPassword;

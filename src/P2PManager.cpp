@@ -522,8 +522,14 @@ std::string P2PManager::getSignalingUrl() {
             if (!m_hostToken.empty()) {
                 req.header("X-Room-Token", m_hostToken);
             }
-            auto body = matjson::makeObject({{"playerName", playerName},
-            {"iconStr", fmt::format("{}:{}:{}:{}:{}", GameManager::sharedState()->getPlayerFrame(), GameManager::sharedState()->getPlayerColor(), GameManager::sharedState()->getPlayerColor2(), GameManager::sharedState()->getPlayerGlow() ? 1 : 0, GameManager::sharedState()->getPlayerGlowColor())}});
+            matjson::Value body = matjson::Value::object();
+            body["playerName"] = playerName;
+            auto* gm = GameManager::sharedState();
+            if (gm) {
+                body["iconStr"] = fmt::format("{}:{}:{}:{}:{}", gm->getPlayerFrame(), gm->getPlayerColor(), gm->getPlayerColor2(), gm->getPlayerGlow() ? 1 : 0, gm->getPlayerGlowColor());
+            } else {
+                body["iconStr"] = std::string("");
+            }
             req.bodyJSON(body);
             req.timeout(asp::Duration::fromSecs(10));
             async::spawn(req.send("POST", url));
@@ -634,7 +640,8 @@ std::string P2PManager::getSignalingUrl() {
         if (!m_hostToken.empty()) {
             req.header("X-Room-Token", m_hostToken);
         }
-        auto body = matjson::makeObject({{"playerId", playerId}});
+        matjson::Value body = matjson::Value::object();
+        body["playerId"] = playerId;
         req.bodyJSON(body);
         req.timeout(asp::Duration::fromSecs(10));
         async::spawn(req.send("POST", url));
@@ -731,21 +738,21 @@ std::string P2PManager::getSignalingUrl() {
         req.header("Content-Type", "application/json");
         req.timeout(asp::Duration::fromSecs(15));
 
-matjson::Value body = matjson::makeObject({
-    {"action", "create"},
-    {"hostName", playerName},
-    {"accountId", GJAccountManager::sharedState()->m_accountID},
-    {"iconStr", buildLocalIconStr()},
-            {"colorIndex", getLocalSavedCursorColor()},
-            {"roomName", settings.roomName},
-            {"description", settings.description},
-            {"playerLimit", settings.playerLimit},
-            {"isPrivate", settings.isPrivate},
-            {"hasPassword", settings.password != ""},
-            {"version", geode::Mod::get()->getVersion().toVString()}
-        });
-        if (settings.password != "") {
-            body.set("password", settings.password);
+        matjson::Value body = matjson::Value::object();
+        body["action"] = "create";
+        body["hostName"] = playerName;
+        auto* am = GJAccountManager::sharedState();
+        body["accountId"] = am ? am->m_accountID : 0;
+        body["iconStr"] = buildLocalIconStr();
+        body["colorIndex"] = getLocalSavedCursorColor();
+        body["roomName"] = settings.roomName;
+        body["description"] = settings.description;
+        body["playerLimit"] = static_cast<int>(settings.playerLimit);
+        body["isPrivate"] = settings.isPrivate;
+        body["hasPassword"] = !settings.password.empty();
+        body["version"] = geode::Mod::get()->getVersion().toVString();
+        if (!settings.password.empty()) {
+            body["password"] = settings.password;
         }
 
         req.bodyJSON(body);
@@ -1001,11 +1008,10 @@ matjson::Value body = matjson::makeObject({
                     }
                     if (m_settings.playerLimit > 0 && currentPlayers >= m_settings.playerLimit) {
                         log::warn("P2PManager: Rejecting client {} due to player limit ({} / {})", clientId, currentPlayers, m_settings.playerLimit);
-                        auto errBody = matjson::makeObject({
-                            {"type", "error"},
-                            {"error", "Lobby is full"},
-                            {"targetPlayerId", clientId}
-                        });
+                        matjson::Value errBody = matjson::Value::object();
+                        errBody["type"] = "error";
+                        errBody["error"] = "Lobby is full";
+                        errBody["targetPlayerId"] = clientId;
                         sendSignalingMessage(m_roomCode, errBody);
                         int attemptId = m_connectionAttemptId.load();
                         std::thread([this, clientId, attemptId]() {
@@ -1180,16 +1186,16 @@ matjson::Value body = matjson::makeObject({
         req.header("Content-Type", "application/json");
         req.timeout(asp::Duration::fromSecs(15));
 
-matjson::Value body = matjson::makeObject({
-    {"action", "join"},
-    {"roomCode", roomCode},
-    {"playerName", playerName},
-    {"accountId", GJAccountManager::sharedState()->m_accountID},
-    {"iconStr", buildLocalIconStr()},
-            {"colorIndex", getLocalSavedCursorColor()}
-        });
-        if (password != "") {
-            body.set("password", password);
+        matjson::Value body = matjson::Value::object();
+        body["action"] = "join";
+        body["roomCode"] = roomCode;
+        body["playerName"] = playerName;
+        auto* am2 = GJAccountManager::sharedState();
+        body["accountId"] = am2 ? am2->m_accountID : 0;
+        body["iconStr"] = buildLocalIconStr();
+        body["colorIndex"] = getLocalSavedCursorColor();
+        if (!password.empty()) {
+            body["password"] = password;
         }
 
         req.bodyJSON(body);
@@ -1590,11 +1596,10 @@ matjson::Value body = matjson::makeObject({
             pc = std::make_shared<rtc::PeerConnection>(makeRtcConfig());
         } catch (std::exception const& e) {
             log::error("P2PManager: Failed to create peer connection for player {}: {}", clientPlayerId, e.what());
-            auto errBody = matjson::makeObject({
-                {"type", "error"},
-                {"error", "Connection failed"},
-                {"targetPlayerId", clientPlayerId}
-            });
+            matjson::Value errBody = matjson::Value::object();
+            errBody["type"] = "error";
+            errBody["error"] = "Connection failed";
+            errBody["targetPlayerId"] = clientPlayerId;
             sendSignalingMessage(m_roomCode, errBody);
             return;
         }
@@ -1903,7 +1908,8 @@ matjson::Value body = matjson::makeObject({
             if (!playerToken.empty()) {
                 req.header("X-Player-Token", playerToken);
             }
-            auto body = matjson::makeObject({{"playerId", localPlayerId}});
+            matjson::Value body = matjson::Value::object();
+            body["playerId"] = localPlayerId;
             req.bodyJSON(body);
             req.timeout(asp::Duration::fromSecs(10));
             async::spawn(req.post(url));

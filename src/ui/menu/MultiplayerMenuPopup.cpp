@@ -426,6 +426,8 @@ namespace mpedit {
     static bool s_hasCheckedForUpdates = false;
 
     void MultiplayerMenuPopup::checkUpdatesAndPatreon() {
+        // Update check/popup disabled.
+        return;
         if (!s_hasCheckedForUpdates && geode::Mod::get()->getSettingValue<bool>("check-updates")) {
             s_hasCheckedForUpdates = true;
 
@@ -1794,9 +1796,7 @@ namespace mpedit {
 
         checkUpdatesAndPatreon();
 
-        if (s_updateAvailable) {
-            this->showHeaderUpdateButton();
-        }
+
 
 
         auto* helper = UpdateHelperNode::create([](float dt) {
@@ -2508,43 +2508,9 @@ namespace mpedit {
         }
     }
 
-    void MultiplayerMenuPopup::showHeaderUpdateButton() {
-        if (!s_updateAvailable) return;
-        if (m_headerUpdateBtn) {
-            m_headerUpdateBtn->setVisible(true);
-            return;
-        }
-
-        auto* updateMenu = CCMenu::create();
-        updateMenu->setPosition({this->m_size.width / 2.f, this->top() - 34.f});
-        updateMenu->setID("header-update-menu"_spr);
-        this->m_mainLayer->addChild(updateMenu, 15);
-
-        auto* spr = ButtonSprite::create("Update", "goldFont.fnt", "GJ_button_01.png", 0.5f);
-        spr->setScale(0.55f);
-        auto* pulse = CCRepeatForever::create(CCSequence::create(
-            CCEaseInOut::create(CCScaleTo::create(0.7f, 0.62f), 2.0f),
-            CCEaseInOut::create(CCScaleTo::create(0.7f, 0.50f), 2.0f),
-            nullptr
-        ));
-        spr->runAction(pulse);
-
-        m_headerUpdateBtn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(MultiplayerMenuPopup::onHeaderUpdate));
-        updateMenu->addChild(m_headerUpdateBtn);
-    }
-
-    void MultiplayerMenuPopup::hideHeaderUpdateButton() {
-        if (m_headerUpdateBtn) {
-            m_headerUpdateBtn->setVisible(false);
-        }
-    }
-
-    void MultiplayerMenuPopup::onHeaderUpdate(CCObject*) {
-        if (auto* popup = UpdatePopup::create(s_updateTagName, s_updateDownloadUrl)) {
-            s_updatePopupOpen = true;
-            popup->show();
-        }
-    }
+    void MultiplayerMenuPopup::showHeaderUpdateButton() {}
+    void MultiplayerMenuPopup::hideHeaderUpdateButton() {}
+    void MultiplayerMenuPopup::onHeaderUpdate(CCObject*) {}
 
     void MultiplayerMenuPopup::onCopyCode(CCObject*) {
         geode::utils::clipboard::write(SessionManager::get().getRoomCode());

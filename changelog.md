@@ -1,3 +1,12 @@
+# 1.0.2
+- Fixed crash when hosting a room (matjson request body crash in signaling create/join).
+- Added reconnect popup when disconnected (auto-retry for 2 minutes) with connecting/connected sounds.
+- Added connection toasts (connected check icon + reconnect/disconnect reason toasts).
+- Added version mismatch warning popup before joining rooms with a different mod version.
+- Removed update popup/button.
+- Bundled sound effects in mod resources.
+- Updated mod links/credits for RGD (Rick GDPS) and original author credits.
+
 # 0.7.3
 - Updated to Geometry Dash 2.2091 and Geode 6.0.0.
 - Chat Rework! incoming messages now pop up above the bottom editor UI, `/` now opens the full chat window, added GD emoji support, and added a `[HOST]` tag for the room host.
