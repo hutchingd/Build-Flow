@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
+#include <Geode/utils/cocos.hpp>
 #include "../core/BasePopup.hpp"
 #include "../../SessionManager.hpp"
 #include "../../P2PManager.hpp"
@@ -19,8 +20,9 @@ protected:
     cocos2d::CCLabelBMFont* m_reasonLabel = nullptr;
     cocos2d::CCSprite* m_spinner = nullptr;
     CCMenuItemSpriteExtra* m_leaveBtn = nullptr;
+    CCMenuItemSpriteExtra* m_cancelBtn = nullptr;
 
-    bool init() {
+    bool init() override {
         if (!BasePopup::init(340.f, 190.f)) return false;
         this->setTitle("Connection Lost");
 
@@ -50,9 +52,9 @@ protected:
         }
 
         auto cancelSpr = ButtonSprite::create("Cancel", "goldFont.fnt", "GJ_button_06.png", 0.8f);
-        auto cancelBtn = CCMenuItemSpriteExtra::create(cancelSpr, this, menu_selector(ReconnectPopup::onCancel));
-        cancelBtn->setPosition(this->fromBottom(24.f));
-        m_uiMenu->addChild(cancelBtn);
+        m_cancelBtn = CCMenuItemSpriteExtra::create(cancelSpr, this, menu_selector(ReconnectPopup::onCancel));
+        m_cancelBtn->setPosition(this->fromBottom(24.f));
+        m_uiMenu->addChild(m_cancelBtn);
 
         auto leaveSpr = ButtonSprite::create("Leave", "goldFont.fnt", "GJ_button_01.png", 0.8f);
         m_leaveBtn = CCMenuItemSpriteExtra::create(leaveSpr, this, menu_selector(ReconnectPopup::onLeaveRoomList));
@@ -120,11 +122,7 @@ protected:
             if (m_status) m_status->setString("Reason: High ping / unstable internet connection.");
             if (m_reasonLabel) m_reasonLabel->setString("Connection timed out after 2 minutes.");
             if (m_spinner) m_spinner->setVisible(false);
-            // hide cancel button, show leave button
-            for (auto* child : CCArrayExt<cocos2d::CCNode*>(m_uiMenu->getChildren())) {
-                auto* item = typeinfo_cast<CCMenuItemSpriteExtra*>(child);
-                if (item && item != m_leaveBtn) item->setVisible(false);
-            }
+            if (m_cancelBtn) m_cancelBtn->setVisible(false);
             if (m_leaveBtn) m_leaveBtn->setVisible(true);
             return;
         }

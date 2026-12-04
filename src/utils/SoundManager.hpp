@@ -22,13 +22,13 @@ private:
     SoundManager() = default;
 
     void play(std::string const& name) {
-        // Try mod bundled resource path first.
-        auto p = geode::Mod::get()->getResourcesDir() / "resources" / "sounds" / name;
-        if (!std::filesystem::exists(p)) {
+        std::error_code ec;
+        std::filesystem::path p = geode::Mod::get()->getResourcesDir() / "resources" / "sounds" / name;
+        if (!std::filesystem::exists(p, ec)) {
             p = geode::Mod::get()->getResourcesDir() / name;
         }
-        if (std::filesystem::exists(p)) {
-            FMODAudioEngine::sharedEngine()->playEffect(geode::utils::string::pathToString(p).c_str());
+        if (std::filesystem::exists(p, ec)) {
+            FMODAudioEngine::sharedEngine()->playEffect(p.string().c_str());
             return;
         }
 
