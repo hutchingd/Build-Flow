@@ -21,6 +21,9 @@ Host a session, invite your friends with a room code, and build levels together 
 - **View-Only Mode:** Lock players into view-only mode to prevent griefing, or set your room to default to view-only for public showcases.
 - **Camera Jumping:** Click the view button next to a player's name in the player list to instantly jump to their camera position.
 - **Dedicated Servers:** Host headless servers and allow players to connect directly via IP using the Servers menu.
+- **Version Mismatch Warning:** Shows a warning popup before joining if your mod version is different from the host’s version.
+- **Reconnect Popup:** If connection drops, Build Flow shows a reconnecting popup and automatically tries to reconnect (with timeout).
+- **Connection Toasts & Sounds:** Connected/reconnecting/join/leave events show toasts and sound effects for clearer feedback.
 
 ## How to Use
 
