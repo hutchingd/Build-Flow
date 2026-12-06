@@ -531,6 +531,13 @@ namespace mpedit {
                 });
                 return;
             }
+
+            // Don't auto-reconnect for join/setup failures (session was never established).
+            // Reconnecting in these cases causes repeated "Room not found"/join error popups.
+            if (m_localPlayerId < 0) {
+                return;
+            }
+
             auto room = m_lastRoomCode;
             auto server = m_lastServerUrl;
             auto pass = m_lastPassword;
