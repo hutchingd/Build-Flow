@@ -10,8 +10,7 @@
 
 #include <chrono>
 #include <filesystem>
-#include <fstream>
-#include <sstream>
+#include <cstdio>
 #include <functional>
 #include <optional>
 
@@ -21,20 +20,36 @@ namespace mpedit {
 
 namespace {
     static std::optional<std::string> readTextFile(std::filesystem::path const& path) {
-        std::ifstream in(path, std::ios::binary);
-        if (!in) return std::nullopt;
-        std::ostringstream ss;
-        ss << in.rdbuf();
-        return ss.str();
+        FILE* f = std::fopen(path.string().c_str(), "rb");
+        if (!f) return std::nullopt;
+        std::fseek(f, 0, SEEK_END);
+        long size = std::ftell(f);
+        if (size < 0) {
+            std::fclose(f);
+            return std::nullopt;
+        }
+        std::fseek(f, 0, SEEK_SET);
+        std::string data;
+        data.resize(static_cast<size_t>(size));
+        if (size > 0) {
+            size_t read = std::fread(data.data(), 1, static_cast<size_t>(size), f);
+            data.resize(read);
+        }
+        std::fclose(f);
+        return data;
     }
 
     static bool writeTextFile(std::filesystem::path const& path, std::string const& data) {
         std::error_code ec;
         std::filesystem::create_directories(path.parent_path(), ec);
-        std::ofstream out(path, std::ios::binary | std::ios::trunc);
-        if (!out) return false;
-        out << data;
-        return out.good();
+        FILE* f = std::fopen(path.string().c_str(), "wb");
+        if (!f) return false;
+        bool ok = true;
+        if (!data.empty()) {
+            ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
+        }
+        std::fclose(f);
+        return ok;
     }
 }
 
@@ -97,22 +112,27 @@ void CrashBackupManager::markSessionActive(GJGameLevel* level) {
 }
 
 void CrashBackupManager::clearSessionActive() {
-    std::error_code ec;
-    std::filesystem::remove(activePath(), ec);
+    try {
+        std::error_code ec;
+        std::filesystem::remove(activePath(), ec);
 
-    // Update meta active=false but keep backup files until overwritten/handled
-    auto metaRes = readTextFile(metaPath());
-    if (metaRes) {
-        auto parsed = matjson::parse(*metaRes);
-        if (parsed) {
-            auto meta = parsed.unwrap();
-            meta["active"] = false;
-            (void)writeTextFile(metaPath(), meta.dump());
+        // Update meta active=false but keep backup files until overwritten/handled
+        auto metaRes = readTextFile(metaPath());
+        if (metaRes && !metaRes->empty()) {
+            auto parsed = matjson::parse(*metaRes);
+            if (parsed.isOk()) {
+                auto meta = parsed.unwrap();
+                meta["active"] = false;
+                (void)writeTextFile(metaPath(), meta.dump());
+            }
         }
-    }
 
-    m_timer = 0.f;
-    log::info("CrashBackup: cleared session active flag");
+        m_timer = 0.f;
+        log::info("CrashBackup: cleared session active flag");
+    } catch (...) {
+        // Never crash the game because of backup cleanup
+        log::warn("CrashBackup: failed to clear active flag safely");
+    }
 }
 
 void CrashBackupManager::tick(LevelEditorLayer* editor, float dt) {
@@ -180,7 +200,7 @@ bool CrashBackupManager::hasRecoverableBackup() const {
     auto metaRes = readTextFile(metaPath());
     if (!metaRes) return false;
     auto parsed = matjson::parse(*metaRes);
-    if (!parsed) return false;
+    if (parsed.isErr()) return false;
     // active flag file is the main indicator; meta.active is secondary
     return true;
 }
@@ -237,9 +257,9 @@ void CrashBackupManager::showDiscardConfirm() {
                 std::error_code ec;
                 std::filesystem::remove(activePath(), ec);
                 auto metaRes = readTextFile(metaPath());
-                if (metaRes) {
+                if (metaRes && !metaRes->empty()) {
                     auto parsed = matjson::parse(*metaRes);
-                    if (parsed) {
+                    if (parsed.isOk()) {
                         auto meta = parsed.unwrap();
                         meta["active"] = false;
                         (void)writeTextFile(metaPath(), meta.dump());
@@ -271,9 +291,9 @@ void CrashBackupManager::doRecover() {
     int songID = 0;
     int audioTrack = 0;
     auto metaRes = readTextFile(metaPath());
-    if (metaRes) {
+    if (metaRes && !metaRes->empty()) {
         auto parsed = matjson::parse(*metaRes);
-        if (parsed) {
+        if (parsed.isOk()) {
             auto meta = parsed.unwrap();
             levelName = meta.get<std::string>("levelName").unwrapOr("Recovered Level");
             songID = meta.get<int>("songID").unwrapOr(0);
@@ -307,9 +327,9 @@ void CrashBackupManager::doRecover() {
     std::filesystem::remove(activePath(), ec);
     // Update meta active=false (best effort)
     auto metaRead = readTextFile(metaPath());
-    if (metaRead) {
+    if (metaRead && !metaRead->empty()) {
         auto parsed2 = matjson::parse(*metaRead);
-        if (parsed2) {
+        if (parsed2.isOk()) {
             auto meta = parsed2.unwrap();
             meta["active"] = false;
             (void)writeTextFile(metaPath(), meta.dump());
