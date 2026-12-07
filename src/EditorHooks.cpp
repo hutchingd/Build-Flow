@@ -1256,17 +1256,13 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         if (isPlaytesting && !m_fields->m_wasPlaytesting) {
             MessageBatcher::get().flush();
             handler.flushPendingPlacements();
-            if (auto* ui = this->m_editorUI) {
-                bool hasSelection = ui->m_selectedObject || (ui->m_selectedObjects && ui->m_selectedObjects->count() > 0);
-                if (hasSelection) {
-                    ui->deselectAll();
-                    if (this->m_playbackMode == PlaybackMode::Playing && GameManager::get()->getGameVariable(GameVar::PlaytestNoUI)) {
-                        ui->showUI(false);
-                    }
-                }
-            }
         } else if (!isPlaytesting && m_fields->m_wasPlaytesting) {
-            handler.flushDeferredDeletions();
+            // Defer to avoid mutating editor objects during playtest stop transition.
+            geode::queueInMainThread([]() {
+                auto* editor = LevelEditorLayer::get();
+                if (!editor || editor->m_playbackMode != PlaybackMode::Not) return;
+                RemoteActionHandler::get().flushDeferredDeletions();
+            });
         }
         m_fields->m_wasPlaytesting = isPlaytesting;
 
