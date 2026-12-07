@@ -27,6 +27,7 @@
 #include "ui/CursorNode.hpp"
 #include "ui/CursorOverlayNode.hpp"
 #include "ui/UpdateHelperNode.hpp"
+#include "utils/CrashBackupManager.hpp"
 
 using namespace geode::prelude;
 using namespace mpedit;
@@ -688,6 +689,9 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         }
 
         m_fields->m_sessionActive = SessionManager::get().isInSession();
+        if (SessionManager::get().isInSession() && SessionManager::get().getRole() == SessionManager::Role::Host) {
+            CrashBackupManager::get().markSessionActive(level);
+        }
 
         auto& handler = RemoteActionHandler::get();
         handler.clearMappings();
@@ -748,10 +752,14 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
             m_fields->m_syncedPlayers.clear();
             registerHostExistingObjects(this);
             setupMultiplayerNodes();
+            if (SessionManager::get().getRole() == SessionManager::Role::Host) {
+                CrashBackupManager::get().markSessionActive(this->m_level);
+            }
         });
 
         SessionManager::get().onSessionEnded(this, [teardownMultiplayerNodes]() {
             teardownMultiplayerNodes();
+            CrashBackupManager::get().clearSessionActive();
         });
 
         auto& session = SessionManager::get();
@@ -828,6 +836,9 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
     }
 
     void onExit() {
+        // Clean exit: clear crash-backup active flag
+        CrashBackupManager::get().clearSessionActive();
+
         LevelEditorLayer::onExit();
         
         auto& session = SessionManager::get();
@@ -1234,6 +1245,10 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
     void networkUpdate(float dt) {
         auto& session = SessionManager::get();
         if (!session.isInSession()) return;
+
+        if (session.getRole() == SessionManager::Role::Host) {
+            CrashBackupManager::get().tick(this, dt);
+        }
 
         auto& handler = RemoteActionHandler::get();
         bool isPlaytesting = this->m_playbackMode != PlaybackMode::Not;
