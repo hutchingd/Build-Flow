@@ -35,29 +35,6 @@ VoiceChatManager::~VoiceChatManager() {
     stop();
 }
 
-static void dataCallback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
-    auto* self = static_cast<VoiceChatManager*>(pDevice->pUserData);
-    if (!self) {
-        if (pOutput) std::memset(pOutput, 0, frameCount * sizeof(int16_t));
-        return;
-    }
-
-    // Capture
-    if (pInput && !self->isMuted() && self->isRunning()) {
-        auto* in = static_cast<const int16_t*>(pInput);
-        // access internals via friend-like pattern not possible; use public-ish queue through function
-        // We'll store via a global-ish approach: reinterpret_cast to manager and use mutex-protected members.
-    }
-
-    // Playback (mix)
-    auto* out = static_cast<int16_t*>(pOutput);
-    std::memset(out, 0, frameCount * sizeof(int16_t));
-    // Mixing is done by reading from manager playback queues.
-    // (actual mixing happens in pump via a static hook; we keep callback minimal)
-    (void)self;
-    (void)frameCount;
-}
-
 // We'll use a simpler model: separate capture and playback devices are messy on mobile.
 // Instead use duplex if possible; miniaudio supports duplex.
 struct DeviceHolder {
@@ -74,6 +51,7 @@ static std::atomic<bool> g_muted{true};
 static std::atomic<bool> g_running{false};
 
 static void duplexCallback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
+    (void)pDevice;
     auto* out = static_cast<int16_t*>(pOutput);
     const size_t samples = static_cast<size_t>(frameCount) * VoiceChatManager::CHANNELS;
     std::memset(out, 0, samples * sizeof(int16_t));
@@ -93,18 +71,19 @@ static void duplexCallback(ma_device* pDevice, void* pOutput, const void* pInput
     // Mix playback
     std::lock_guard<std::mutex> lock(g_playbackMutex);
     for (auto& [pid, q] : g_playbackQueues) {
+        (void)pid;
         if (q.empty()) continue;
         size_t n = std::min(samples, q.size());
         for (size_t i = 0; i < n; ++i) {
             int32_t mixed = static_cast<int32_t>(out[i]) + static_cast<int32_t>(q[i]);
-            if (mixed > 32767) mixed = 32767;
-            if (mixed < -32768) mixed = -32768;
+            mixed = std::clamp<int32_t>(mixed, -32768, 32767);
             out[i] = static_cast<int16_t>(mixed);
         }
         q.erase(q.begin(), q.begin() + static_cast<long>(n));
         // prevent unbounded growth
-        if (q.size() > VoiceChatManager::SAMPLE_RATE * 2) {
-            q.erase(q.begin(), q.begin() + static_cast<long>(q.size() - VoiceChatManager::SAMPLE_RATE));
+        size_t maxQueue = VoiceChatManager::SAMPLE_RATE; // ~1s max
+        if (q.size() > maxQueue * 2) {
+            q.erase(q.begin(), q.begin() + static_cast<long>(q.size() - maxQueue));
         }
     }
 }
@@ -157,6 +136,7 @@ bool VoiceChatManager::initDevice() {
 void VoiceChatManager::shutdownDevice() {
     if (g_device.initialized) {
         ma_device_uninit(&g_device.device);
+        g_device.device = {};
         g_device.initialized = false;
     }
     m_deviceReady.store(false);
@@ -195,42 +175,182 @@ void VoiceChatManager::setMuted(bool muted) {
     Mod::get()->setSavedValue<bool>("voice-muted", muted);
 }
 
+bool VoiceChatManager::isPlayerMuted(int playerId) const {
+    std::lock_guard<std::mutex> lock(m_muteMutex);
+    return m_mutedPlayers.contains(playerId);
+}
+
+void VoiceChatManager::setPlayerMuted(int playerId, bool muted) {
+    {
+        std::lock_guard<std::mutex> lock(m_muteMutex);
+        if (muted) m_mutedPlayers.insert(playerId);
+        else m_mutedPlayers.erase(playerId);
+    }
+    if (muted) {
+        // Stop queued audio immediately.
+        std::lock_guard<std::mutex> lock(g_playbackMutex);
+        auto it = g_playbackQueues.find(playerId);
+        if (it != g_playbackQueues.end()) it->second.clear();
+    }
+}
+
+void VoiceChatManager::togglePlayerMuted(int playerId) {
+    std::lock_guard<std::mutex> lock(m_muteMutex);
+    if (m_mutedPlayers.contains(playerId)) m_mutedPlayers.erase(playerId);
+    else m_mutedPlayers.insert(playerId);
+}
+
+std::vector<int> VoiceChatManager::getMutedPlayers() const {
+    std::lock_guard<std::mutex> lock(m_muteMutex);
+    return std::vector<int>(m_mutedPlayers.begin(), m_mutedPlayers.end());
+}
+
+void VoiceChatManager::applyGain(int16_t* samples, size_t count, float gain) {
+    if (gain >= 0.999f) return;
+    if (gain <= 0.001f) {
+        std::memset(samples, 0, count * sizeof(int16_t));
+        return;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        samples[i] = static_cast<int16_t>(std::clamp<float>(samples[i] * gain, -32768.f, 32767.f));
+    }
+}
+
+std::vector<int16_t> VoiceChatManager::downsample2(const int16_t* samples, size_t count) {
+    std::vector<int16_t> out;
+    if (count == 0) return out;
+    out.reserve((count + 1) / 2);
+    for (size_t i = 0; i < count; i += 2) {
+        int32_t a = samples[i];
+        int32_t b = (i + 1 < count) ? samples[i + 1] : a;
+        out.push_back(static_cast<int16_t>((a + b) / 2));
+    }
+    return out;
+}
+
+std::vector<int16_t> VoiceChatManager::upsample2(const int16_t* samples, size_t count) {
+    std::vector<int16_t> out;
+    out.reserve(count * 2);
+    for (size_t i = 0; i < count; ++i) {
+        int16_t a = samples[i];
+        int16_t b = (i + 1 < count) ? samples[i + 1] : a;
+        out.push_back(a);
+        out.push_back(static_cast<int16_t>((static_cast<int32_t>(a) + static_cast<int32_t>(b)) / 2));
+    }
+    return out;
+}
+
+VoiceChatManager::Quality VoiceChatManager::computeSendQuality() const {
+    auto mode = Mod::get()->getSettingValue<std::string>("voice-quality");
+    if (mode == "Low") return Quality::Low;
+    if (mode == "High") return Quality::High;
+    // Auto: use ping/connection hints. If ping is high or unstable, lower quality.
+    auto& session = SessionManager::get();
+    if (!session.isInSession()) return Quality::High;
+    int ping = 0;
+    if (auto p = session.getPlayer(session.getLocalPlayerId())) {
+        ping = p->ping;
+    }
+    // If we don't know our ping (client), look at host/player 0 entry
+    if (ping <= 0) {
+        if (auto host = session.getPlayer(0)) ping = host->ping;
+    }
+    if (ping >= 220) return Quality::Low;
+    return Quality::High;
+}
+
 void VoiceChatManager::onVoicePacket(int fromPlayerId, const uint8_t* data, size_t len) {
-    // payload: [seq:u32][samples:u16][pcm16...]
+    // payload: [seq:u32][samples:u16][pcm16...][quality:u8 optional]
     if (len < 6) return;
+    if (isPlayerMuted(fromPlayerId)) return;
+
     uint32_t seq;
     uint16_t sampleCount;
     std::memcpy(&seq, data, 4);
     std::memcpy(&sampleCount, data + 4, 2);
     size_t expected = 6 + static_cast<size_t>(sampleCount) * sizeof(int16_t);
-    if (sampleCount == 0 || sampleCount > 2048) return;
+    if (sampleCount == 0 || sampleCount > 4096) return;
     if (len < expected) return;
 
-    auto* samples = reinterpret_cast<const int16_t*>(data + 6);
+    Quality quality = Quality::High;
+    if (len >= expected + 1) {
+        uint8_t q = data[expected];
+        if (q == static_cast<uint8_t>(Quality::Low)) quality = Quality::Low;
+    }
 
-    // simple RMS for visualizer
+    auto* samples = reinterpret_cast<const int16_t*>(data + 6);
+    std::vector<int16_t> pcm(samples, samples + sampleCount);
+    if (quality == Quality::Low) {
+        // sender downsampled to 8k; upsample back to device rate
+        pcm = upsample2(pcm.data(), pcm.size());
+    }
+
+    // Proximity attenuation (level-space distance between cursors)
+    float gain = 1.0f;
+    bool proximityEnabled = Mod::get()->getSettingValue<bool>("voice-proximity");
+    if (proximityEnabled) {
+        auto& session = SessionManager::get();
+        auto local = session.getPlayer(session.getLocalPlayerId());
+        auto remote = session.getPlayer(fromPlayerId);
+        if (local && remote) {
+            float dx = local->cursorX - remote->cursorX;
+            float dy = local->cursorY - remote->cursorY;
+            float dist = std::sqrt(dx * dx + dy * dy);
+            float fullRange = static_cast<float>(Mod::get()->getSettingValue<double>("voice-proximity-full"));
+            float fadeRange = static_cast<float>(Mod::get()->getSettingValue<double>("voice-proximity-fade"));
+            if (fullRange < 50.f) fullRange = 50.f;
+            if (fadeRange < fullRange + 50.f) fadeRange = fullRange + 300.f;
+            if (dist <= fullRange) gain = 1.0f;
+            else if (dist >= fadeRange) gain = 0.0f;
+            else gain = 1.0f - ((dist - fullRange) / (fadeRange - fullRange));
+        }
+    }
+
+    // simple RMS for visualizer (pre-gain)
     float level = 0.f;
     {
         double sum = 0.0;
-        for (uint16_t i = 0; i < sampleCount; ++i) {
-            double v = static_cast<double>(samples[i]) / 32768.0;
+        size_t n = std::min<size_t>(pcm.size(), 320);
+        for (size_t i = 0; i < n; ++i) {
+            double v = static_cast<double>(pcm[i]) / 32768.0;
             sum += v * v;
         }
-        level = static_cast<float>(std::sqrt(sum / std::max<uint16_t>(1, sampleCount)));
+        level = static_cast<float>(std::sqrt(sum / std::max<size_t>(1, n)));
     }
     {
         std::lock_guard<std::mutex> lock(m_speakingMutex);
         m_lastSpeakTime[fromPlayerId] = std::chrono::steady_clock::now();
-        m_lastLevel[fromPlayerId] = level;
+        m_lastLevel[fromPlayerId] = level * std::max(gain, 0.05f);
+    }
+
+    if (gain <= 0.001f) return;
+    if (gain < 0.999f) applyGain(pcm.data(), pcm.size(), gain);
+
+    // Determine queue cap based on network conditions to limit latency.
+    size_t maxQueue = SAMPLE_RATE / 2; // 500ms default
+    auto mode = Mod::get()->getSettingValue<std::string>("voice-quality");
+    if (mode == "Low") maxQueue = SAMPLE_RATE / 5; // 200ms
+    else if (mode == "Auto") {
+        // if ping is bad keep queue small
+        auto& session = SessionManager::get();
+        int ping = 0;
+        if (auto p = session.getPlayer(session.getLocalPlayerId())) ping = p->ping;
+        if (ping <= 0) { if (auto host = session.getPlayer(0)) ping = host->ping; }
+        if (ping >= 220) maxQueue = SAMPLE_RATE / 5;
     }
 
     std::lock_guard<std::mutex> lock(g_playbackMutex);
     auto& q = g_playbackQueues[fromPlayerId];
-    // cap queue (~1 sec) to limit latency
-    if (q.size() > SAMPLE_RATE) {
-        q.clear();
+    // cap queue to limit latency / rubber-banding
+    if (q.size() > maxQueue) {
+        size_t keep = maxQueue / 2;
+        if (q.size() > keep) {
+            q.erase(q.begin(), q.begin() + static_cast<long>(q.size() - keep));
+        } else {
+            q.clear();
+        }
     }
-    q.insert(q.end(), samples, samples + sampleCount);
+    q.insert(q.end(), pcm.begin(), pcm.end());
 }
 
 void VoiceChatManager::pumpOutgoing() {
@@ -266,15 +386,27 @@ void VoiceChatManager::pumpOutgoing() {
         m_lastLevel[localId] = level;
     }
 
-    for (size_t off = 0; off < toSend.size(); off += FRAME_SAMPLES) {
-        uint16_t sampleCount = FRAME_SAMPLES;
-        uint32_t seq = m_seq.fetch_add(1);
+    auto quality = computeSendQuality();
 
-        proto::Writer w(2 + 4 + 2 + FRAME_SAMPLES * 2);
+    for (size_t off = 0; off < toSend.size(); off += FRAME_SAMPLES) {
+        uint32_t seq = m_seq.fetch_add(1);
+        const int16_t* framePtr = toSend.data() + off;
+        size_t frameCount = FRAME_SAMPLES;
+
+        std::vector<int16_t> payload;
+        if (quality == Quality::Low) {
+            payload = downsample2(framePtr, frameCount); // 160 samples
+        } else {
+            payload.assign(framePtr, framePtr + frameCount);
+        }
+
+        uint16_t sampleCount = static_cast<uint16_t>(payload.size());
+        proto::Writer w(2 + 4 + 2 + payload.size() * 2 + 1);
         w.writeOpcode(proto::Opcode::VoiceData);
         w.writeU32(seq);
         w.writeU16(sampleCount);
-        w.writeBytes(reinterpret_cast<const uint8_t*>(toSend.data() + off), sampleCount * sizeof(int16_t));
+        w.writeBytes(reinterpret_cast<const uint8_t*>(payload.data()), payload.size() * sizeof(int16_t));
+        w.writeU8(static_cast<uint8_t>(quality)); // optional trailing quality byte (backward compatible)
         P2PManager::get().send(w.takeData(), ChannelType::Unreliable);
     }
 }

@@ -10,7 +10,7 @@
     "name": "Build Flow",
     "version": "v1.0.6",
     "developer": "RGDPS Dev Team",
-    "description": "Build Flow for RGD (Rick GDPS) \u2014 real-time collaborative level editing. Host a session and build together with friends.",
+    "description": "Build Flow for RGD (Rick GDPS) — real-time collaborative level editing. Host a session and build together with friends.",
     "dependencies": {
         "geode.node-ids": ">=1.24.0-beta.1"
     },
@@ -119,6 +119,49 @@
             "name": "Funny Loading Messages",
             "description": "Show flavor text while connecting to a host.",
             "default": true
+        },
+        "voice-section": {
+            "type": "title",
+            "name": "Voice Chat"
+        },
+        "voice-proximity": {
+            "type": "bool",
+            "name": "Voice Proximity",
+            "description": "Make players farther away sound quieter based on their editor cursor position.",
+            "default": true
+        },
+        "voice-proximity-full": {
+            "type": "float",
+            "name": "Proximity Full Volume Distance",
+            "description": "Distance (in editor units) where voice is still full volume.",
+            "default": 300.0,
+            "min": 50.0,
+            "max": 5000.0,
+            "control": {
+                "slider": true
+            }
+        },
+        "voice-proximity-fade": {
+            "type": "float",
+            "name": "Proximity Mute Distance",
+            "description": "Distance (in editor units) where voice becomes silent.",
+            "default": 1500.0,
+            "min": 100.0,
+            "max": 10000.0,
+            "control": {
+                "slider": true
+            }
+        },
+        "voice-quality": {
+            "type": "string",
+            "name": "Voice Quality",
+            "description": "Auto lowers voice quality on high ping/slow connection to reduce latency. Low uses less bandwidth.",
+            "default": "Auto",
+            "one-of": [
+                "Auto",
+                "High",
+                "Low"
+            ]
         },
         "cloud-section": {
             "type": "title",

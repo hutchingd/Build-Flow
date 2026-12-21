@@ -22,6 +22,7 @@
 #include <Geode/binding/GameLevelManager.hpp>
 #include <Geode/binding/LevelBrowserLayer.hpp>
 #include <Geode/binding/GJSearchObject.hpp>
+#include "../../VoiceChatManager.hpp"
 
 
 using namespace geode::prelude;
@@ -1289,18 +1290,29 @@ namespace mpedit {
         bool m_isDisconnected = false;
         
         bool init(PlayerInfo const& p, bool isDisconnected = false) {
-            if (!BasePopup::init(240.f, 260.f)) return false;
+            if (!BasePopup::init(240.f, 290.f)) return false;
             m_player = p;
             m_isDisconnected = isDisconnected;
             this->setTitle(m_isDisconnected ? "Player (Left)" : "Player Controls");
             
             auto layoutNode = CCMenu::create();
-            layoutNode->setContentSize({200.f, 190.f});
+            layoutNode->setContentSize({200.f, 220.f});
             layoutNode->setPosition(this->center() + cocos2d::CCPoint{0.f, -10.f});
             layoutNode->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
             m_mainLayer->addChild(layoutNode);
+
+            bool isHost = SessionManager::get().getRole() == SessionManager::Role::Host;
+            bool isSelf = m_player.id == SessionManager::get().getLocalPlayerId();
+
+            // Local-only voice mute (available to both host and client)
+            if (!isSelf && !m_isDisconnected) {
+                bool muted = VoiceChatManager::get().isPlayerMuted(m_player.id);
+                auto muteSprite = ButtonSprite::create(muted ? "Unmute Voice" : "Mute Voice", "goldFont.fnt", muted ? "GJ_button_01.png" : "GJ_button_06.png", 0.6f);
+                auto muteBtn = CCMenuItemSpriteExtra::create(muteSprite, this, menu_selector(PlayerControlsPopup::onToggleVoiceMute));
+                layoutNode->addChild(muteBtn);
+            }
             
-            if (!m_isDisconnected) {
+            if (isHost && !m_isDisconnected) {
                 auto viewSprite = ButtonSprite::create(m_player.isViewOnly ? "Remove View-Only" : "Make View-Only", "goldFont.fnt", "GJ_button_01.png", 0.6f);
                 auto viewBtn = CCMenuItemSpriteExtra::create(viewSprite, this, menu_selector(PlayerControlsPopup::onToggleViewOnly));
                 layoutNode->addChild(viewBtn);
@@ -1314,11 +1326,13 @@ namespace mpedit {
                 layoutNode->addChild(kickBtn);
             }
             
-            auto banSprite = ButtonSprite::create("Ban", "goldFont.fnt", "GJ_button_06.png", 0.6f);
-            auto banBtn = CCMenuItemSpriteExtra::create(banSprite, this, menu_selector(PlayerControlsPopup::onBan));
-            layoutNode->addChild(banBtn);
+            if (isHost) {
+                auto banSprite = ButtonSprite::create("Ban", "goldFont.fnt", "GJ_button_06.png", 0.6f);
+                auto banBtn = CCMenuItemSpriteExtra::create(banSprite, this, menu_selector(PlayerControlsPopup::onBan));
+                layoutNode->addChild(banBtn);
+            }
 
-            if (SessionManager::get().getRole() == SessionManager::Role::Host) {
+            if (isHost) {
                 auto revertSprite = ButtonSprite::create("Revert Changes", "goldFont.fnt", "GJ_button_06.png", 0.6f);
                 auto revertBtn = CCMenuItemSpriteExtra::create(revertSprite, this, menu_selector(PlayerControlsPopup::onRevert));
                 layoutNode->addChild(revertBtn);
@@ -1352,6 +1366,17 @@ namespace mpedit {
             bool newValue = !m_player.isFrozen;
             sendAction(proto::Opcode::SetFrozen, true, newValue);
             SessionManager::get().setPlayerFrozen(m_player.id, newValue);
+            if (MultiplayerMenuPopup::s_instance) MultiplayerMenuPopup::s_instance->setupActiveSession();
+        }
+
+        void onToggleVoiceMute(CCObject*) {
+            bool muted = VoiceChatManager::get().isPlayerMuted(m_player.id);
+            VoiceChatManager::get().setPlayerMuted(m_player.id, !muted);
+            geode::Notification::create(
+                muted ? (m_player.name + " unmuted") : (m_player.name + " muted"),
+                geode::NotificationIcon::Info
+            )->show();
+            this->onClose(nullptr);
             if (MultiplayerMenuPopup::s_instance) MultiplayerMenuPopup::s_instance->setupActiveSession();
         }
 
@@ -1663,6 +1688,16 @@ namespace mpedit {
                 this->addChild(viewOnlyLabel);
                 nextLabelX += viewOnlyLabel->getScaledContentSize().width + 10.f;
             }
+
+            if (info.id != SessionManager::get().getLocalPlayerId() && VoiceChatManager::get().isPlayerMuted(info.id)) {
+                auto mutedLabel = CCLabelBMFont::create("[Muted]", "chatFont.fnt");
+                mutedLabel->setAnchorPoint({0, 0.5f});
+                mutedLabel->setScale(0.35f);
+                mutedLabel->setColor({255, 120, 120});
+                mutedLabel->setPosition({nextLabelX, 15.f});
+                this->addChild(mutedLabel);
+                nextLabelX += mutedLabel->getScaledContentSize().width + 10.f;
+            }
             
             auto pingLabel = CCLabelBMFont::create("", "chatFont.fnt");
             pingLabel->setID("ping-label");
@@ -1694,7 +1729,7 @@ namespace mpedit {
             menu->setPosition(this->getContentSize() / 2.f);
             this->addChild(menu);
             
-            if (SessionManager::get().getRole() == SessionManager::Role::Host && info.id != SessionManager::get().getLocalPlayerId()) {
+            if (info.id != SessionManager::get().getLocalPlayerId()) {
                 auto gear = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
                 gear->setScale(0.5f);
                 auto btn = CCMenuItemSpriteExtra::create(gear, this, menu_selector(ActivePlayerCell::onOptions));
@@ -1706,6 +1741,15 @@ namespace mpedit {
             }
             
             if (info.id != SessionManager::get().getLocalPlayerId()) {
+                bool muted = VoiceChatManager::get().isPlayerMuted(info.id);
+                auto muteSpr = ButtonSprite::create(muted ? "Unmute" : "Mute", "goldFont.fnt", muted ? "GJ_button_02.png" : "GJ_button_01.png", 0.6f);
+                muteSpr->setScale(0.45f);
+                auto muteBtn = CCMenuItemSpriteExtra::create(muteSpr, this, menu_selector(ActivePlayerCell::onToggleMuteVoice));
+                muteBtn->setPosition(CCPoint{nextX - 10.f, 15.f} - menu->getContentSize() / 2.f);
+                muteBtn->setUserData(reinterpret_cast<void*>(static_cast<uintptr_t>(info.id)));
+                menu->addChild(muteBtn);
+                nextX -= 55.f;
+
                 auto viewSprite = ButtonSprite::create("View", "goldFont.fnt", "GJ_button_04.png", 0.7f);
                 viewSprite->setScale(0.5f);
                 auto viewBtn = CCMenuItemSpriteExtra::create(viewSprite, this, menu_selector(ActivePlayerCell::onView));
@@ -1744,6 +1788,20 @@ namespace mpedit {
             if (auto p = SessionManager::get().getPlayer(id)) {
                 auto popup = PlayerControlsPopup::create(*p);
                 if (popup) popup->show();
+            }
+        }
+
+        void onToggleMuteVoice(CCObject* sender) {
+            auto btn = static_cast<CCNode*>(sender);
+            int id = static_cast<int>(reinterpret_cast<uintptr_t>(btn->getUserData()));
+            if (auto p = SessionManager::get().getPlayer(id)) {
+                bool muted = VoiceChatManager::get().isPlayerMuted(id);
+                VoiceChatManager::get().setPlayerMuted(id, !muted);
+                geode::Notification::create(
+                    muted ? (p->name + " voice unmuted") : (p->name + " voice muted"),
+                    geode::NotificationIcon::Info
+                )->show();
+                if (MultiplayerMenuPopup::s_instance) MultiplayerMenuPopup::s_instance->setupActiveSession();
             }
         }
         
