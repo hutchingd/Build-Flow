@@ -1,3 +1,10 @@
+# 1.0.6
+- Added voice chat (mic toggle, permission prompt, Android mic capture, visualizer indicator).
+- Added host freeze/unfreeze control (frozen users can't edit; frozen overlay/message).
+- Fixed host disconnect handling: clean "host left" popup and exit to level list.
+- Improved host presence/heartbeat handling to reduce false disconnects.
+- Fixed Windows build workflow and produced universal package (Windows + Android32/64).
+
 # 1.0.2
 - Fixed crash when hosting a room (matjson request body crash in signaling create/join).
 - Added reconnect popup when disconnected (auto-retry for 2 minutes) with connecting/connected sounds.
