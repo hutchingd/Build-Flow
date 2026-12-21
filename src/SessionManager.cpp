@@ -574,44 +574,62 @@ namespace mpedit {
 
             if (role == Role::Client) {
                 geode::queueInMainThread([err, isDedicated]() {
-                    if (auto* editor = LevelEditorLayer::get()) {
+                    auto doExit = [isDedicated]() {
+                        auto* editor = LevelEditorLayer::get();
                         auto* director = cocos2d::CCDirector::sharedDirector();
-                        if (isDedicated && editor->m_level) {
+                        if (!director) return;
+
+                        if (isDedicated && editor && editor->m_level) {
                             if (auto* glm = GameLevelManager::sharedState()) {
                                 glm->deleteLevel(editor->m_level);
                             }
                             auto* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
                             director->replaceScene(cocos2d::CCTransitionFade::create(0.5f, scene));
-                            geode::Notification::create(err, geode::NotificationIcon::Error)->show();
                             return;
                         }
-                        if (auto* runningScene = director->getRunningScene()) {
-                            std::function<EditorPauseLayer*(cocos2d::CCNode*)> findPauseLayer = [&](cocos2d::CCNode* parent) -> EditorPauseLayer* {
-                                if (!parent) return nullptr;
-                                if (auto* pause = typeinfo_cast<EditorPauseLayer*>(parent)) {
-                                    return pause;
-                                }
-                                if (parent->getChildren()) {
-                                    for (auto* child : CCArrayExt<CCNode*>(parent->getChildren())) {
+
+                        if (editor) {
+                            if (auto* runningScene = director->getRunningScene()) {
+                                std::function<EditorPauseLayer*(cocos2d::CCNode*)> findPauseLayer = [&](cocos2d::CCNode* parent) -> EditorPauseLayer* {
+                                    if (!parent) return nullptr;
+                                    if (auto* pause = typeinfo_cast<EditorPauseLayer*>(parent)) return pause;
+                                    auto* children = parent->getChildren();
+                                    if (!children) return nullptr;
+                                    for (auto* child : CCArrayExt<cocos2d::CCNode*>(children)) {
                                         if (auto* p = findPauseLayer(child)) return p;
                                     }
+                                    return nullptr;
+                                };
+
+                                auto* pauseLayer = findPauseLayer(runningScene);
+                                if (pauseLayer) {
+                                    auto* dummySender = cocos2d::CCNode::create();
+                                    pauseLayer->onExitEditor(dummySender);
+                                    return;
                                 }
-                                return nullptr;
-                            };
-
-                            auto* pauseLayer = findPauseLayer(runningScene);
-                            if (pauseLayer) {
-                                auto* dummySender = cocos2d::CCNode::create();
-                                pauseLayer->onExitEditor(dummySender);
-                            } else {
-                                director->popScene();
                             }
-
-                            geode::Notification::create(err, geode::NotificationIcon::Error)->show();
+                            director->popScene();
+                            return;
                         }
-                    } else {
-                        geode::Notification::create(err.empty() ? "Connection error" : err, geode::NotificationIcon::Error)->show();
+
+                        // Not in editor: just go back to creator/my levels.
+                        auto* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
+                        director->replaceScene(cocos2d::CCTransitionFade::create(0.5f, scene));
+                    };
+
+                    // Prevent duplicate popups/exits.
+                    if (auto* scene = cocos2d::CCDirector::sharedDirector()->getRunningScene()) {
+                        if (scene->getChildByID("bf-host-left-popup"_spr)) return;
                     }
+
+                    geode::createQuickPopup(
+                        "Build Flow",
+                        "The host has left the session.",
+                        "OK", nullptr,
+                        [doExit](auto, bool) {
+                            doExit();
+                        }
+                    );
                 });
             }
         });
