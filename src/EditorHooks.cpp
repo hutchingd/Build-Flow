@@ -18,6 +18,7 @@
 #include "ActionSerializer.hpp"
 #include "RemoteActionHandler.hpp"
 #include "RevertManager.hpp"
+#include "VoiceChatManager.hpp"
 #include "ui/menu/MultiplayerMenuPopup.hpp"
 #include "ui/menu/CreateRoomPopup.hpp"
 #include "ui/menu/ChatPopup.hpp"
@@ -27,6 +28,7 @@
 #include "ui/CursorNode.hpp"
 #include "ui/CursorOverlayNode.hpp"
 #include "ui/UpdateHelperNode.hpp"
+#include "ui/VoiceIndicatorNode.hpp"
 #include "utils/CrashBackupManager.hpp"
 
 using namespace geode::prelude;
@@ -621,6 +623,7 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         ChatFeedNode* m_chatFeedNode = nullptr;
         CursorOverlayNode* m_cursorOverlayNode = nullptr;
         CursorNode* m_cursorNode = nullptr;
+        VoiceIndicatorNode* m_voiceIndicatorNode = nullptr;
 
         ~Fields() {
             auto& session = SessionManager::get();
@@ -737,6 +740,11 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
             cursorNode->setID("cursor-node"_spr);
             this->m_objectLayer->addChild(cursorNode, 999);
             m_fields->m_cursorNode = cursorNode;
+
+            auto* voiceNode = VoiceIndicatorNode::create();
+            voiceNode->setID("voice-indicator-node"_spr);
+            this->addChild(voiceNode, 1001);
+            m_fields->m_voiceIndicatorNode = voiceNode;
         };
 
         auto teardownMultiplayerNodes = [this]() {
@@ -746,6 +754,7 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
             if (m_fields->m_chatFeedNode) { m_fields->m_chatFeedNode->removeFromParent(); m_fields->m_chatFeedNode = nullptr; }
             if (m_fields->m_cursorOverlayNode) { m_fields->m_cursorOverlayNode->removeFromParent(); m_fields->m_cursorOverlayNode = nullptr; }
             if (m_fields->m_cursorNode) { m_fields->m_cursorNode->removeFromParent(); m_fields->m_cursorNode = nullptr; }
+            if (m_fields->m_voiceIndicatorNode) { m_fields->m_voiceIndicatorNode->removeFromParent(); m_fields->m_voiceIndicatorNode = nullptr; }
         };
 
         SessionManager::get().onSessionStarted(this, [this, setupMultiplayerNodes]() {
@@ -1270,6 +1279,7 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         if (handler.isInitialSyncCompleted()) {
             handler.flushQueuedActions();
         }
+        VoiceChatManager::get().update(dt);
 
         if (!isPlaytesting) {
             handler.updateLocks(dt);
@@ -1922,6 +1932,7 @@ class $modify(MPEditorUI, EditorUI) {
     }
 
     void onPlaytest(cocos2d::CCObject* sender) {
+        if (SessionManager::get().isLocalPlayerViewOnly()) return;
         if (SessionManager::get().isInSession() && m_editorLayer && m_editorLayer->m_playbackMode == PlaybackMode::Not) {
             MessageBatcher::get().flush();
             RemoteActionHandler::get().flushPendingPlacements();
@@ -1931,11 +1942,13 @@ class $modify(MPEditorUI, EditorUI) {
         }
         EditorUI::onPlaytest(sender);
         this->updateChatButton();
+        this->updateMicButton();
     }
 
     void showUI(bool show) {
         EditorUI::showUI(show);
         this->updateChatButton();
+        this->updateMicButton();
     }
 
     void onOpenChat(cocos2d::CCObject*) {
@@ -1945,6 +1958,92 @@ class $modify(MPEditorUI, EditorUI) {
         if (auto* popup = ChatPopup::create(true)) {
             popup->show();
         }
+    }
+
+    void onToggleMic(cocos2d::CCObject*) {
+        if (!SessionManager::get().isInSession()) return;
+        auto& vc = VoiceChatManager::get();
+        vc.toggleMute();
+        this->updateMicButton();
+    }
+
+    void setupMicButton() {
+        CCMenu* settingsMenu = typeinfo_cast<CCMenu*>(this->getChildByID("settings-menu"));
+        if (!settingsMenu) settingsMenu = typeinfo_cast<CCMenu*>(this->getChildByIDRecursive("settings-menu"));
+        if (!settingsMenu) {
+            if (auto* settingsBtn = this->getChildByIDRecursive("settings-button")) {
+                settingsMenu = typeinfo_cast<CCMenu*>(settingsBtn->getParent());
+            }
+        }
+        if (!settingsMenu) return;
+        if (settingsMenu->getChildByID("quick-mic-button"_spr)) {
+            this->updateMicButton();
+            return;
+        }
+
+        auto* refBtn = settingsMenu->getChildByID("grid-controls-button");
+        if (!refBtn) refBtn = settingsMenu->getChildByID("edit-tools-button");
+        float targetSize = 24.f;
+        if (refBtn) {
+            auto refSize = refBtn->getScaledContentSize();
+            float refDim = std::max(refSize.width, refSize.height);
+            if (refDim > 0.f) targetSize = refDim;
+        }
+
+        bool muted = VoiceChatManager::get().isMuted();
+        cocos2d::CCNode* spr = cocos2d::CCSprite::createWithSpriteFrameName(muted ? "GJ_musicOffBtn_001.png" : "GJ_musicOnBtn_001.png");
+        if (!spr) spr = ButtonSprite::create(muted ? "Mic" : "Mic", "goldFont.fnt", "GJ_button_04.png", 0.7f);
+        {
+            auto sprSize = spr->getContentSize();
+            float maxDim = std::max(sprSize.width, sprSize.height);
+            if (maxDim > 0.f) spr->setScale(targetSize / maxDim);
+        }
+
+        auto* micBtn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(MPEditorUI::onToggleMic));
+        micBtn->setID("quick-mic-button"_spr);
+
+        if (auto* chatBtn = settingsMenu->getChildByID("quick-chat-button"_spr)) {
+            settingsMenu->insertAfter(micBtn, chatBtn);
+        } else if (auto* gridBtn = settingsMenu->getChildByID("grid-controls-button")) {
+            settingsMenu->insertAfter(micBtn, gridBtn);
+        } else {
+            settingsMenu->addChild(micBtn);
+        }
+        this->updateMicButton();
+        settingsMenu->updateLayout();
+    }
+
+    void updateMicButton() {
+        auto* btn = typeinfo_cast<CCMenuItemSpriteExtra*>(this->getChildByIDRecursive("quick-mic-button"_spr));
+        if (!btn) return;
+        bool uiVisible = true;
+        if (auto* parent = btn->getParent()) {
+            if (auto* refBtn = parent->getChildByID("grid-controls-button")) uiVisible = refBtn->isVisible();
+            else if (auto* editBtn = parent->getChildByID("edit-tools-button")) uiVisible = editBtn->isVisible();
+        }
+        bool showBtn = uiVisible
+            && SessionManager::get().isInSession()
+            && (!m_editorLayer || m_editorLayer->m_playbackMode != PlaybackMode::Playing);
+        btn->setVisible(showBtn);
+
+        bool muted = VoiceChatManager::get().isMuted();
+        cocos2d::CCNode* spr = cocos2d::CCSprite::createWithSpriteFrameName(muted ? "GJ_musicOffBtn_001.png" : "GJ_musicOnBtn_001.png");
+        if (!spr) spr = ButtonSprite::create(muted ? "Mic" : "Mic", "goldFont.fnt", "GJ_button_04.png", 0.7f);
+        if (spr) {
+            auto* refBtn = btn->getParent() ? btn->getParent()->getChildByID("grid-controls-button") : nullptr;
+            float targetSize = 24.f;
+            if (refBtn) {
+                auto refSize = refBtn->getScaledContentSize();
+                float refDim = std::max(refSize.width, refSize.height);
+                if (refDim > 0.f) targetSize = refDim;
+            }
+            auto sprSize = spr->getContentSize();
+            float maxDim = std::max(sprSize.width, sprSize.height);
+            if (maxDim > 0.f) spr->setScale(targetSize / maxDim);
+            btn->setNormalImage(spr);
+        }
+
+        if (auto* parent = btn->getParent()) parent->updateLayout();
     }
 
     void setupChatButton() {
@@ -2004,7 +2103,10 @@ class $modify(MPEditorUI, EditorUI) {
 
     void updateChatButton() {
         auto* btn = this->getChildByIDRecursive("quick-chat-button"_spr);
-        if (!btn) return;
+        if (!btn) {
+            this->updateMicButton();
+            return;
+        }
         bool uiVisible = true;
         if (auto* parent = btn->getParent()) {
             if (auto* refBtn = parent->getChildByID("grid-controls-button")) {
@@ -2023,6 +2125,7 @@ class $modify(MPEditorUI, EditorUI) {
                 parent->updateLayout();
             }
         }
+        this->updateMicButton();
     }
 
     bool init(LevelEditorLayer* editorLayer) {
@@ -2038,6 +2141,7 @@ class $modify(MPEditorUI, EditorUI) {
 
         geode::Loader::get()->queueInMainThread([self = geode::Ref(this)]() {
             self->setupChatButton();
+            self->setupMicButton();
         });
         return true;
     }

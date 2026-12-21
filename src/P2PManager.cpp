@@ -69,6 +69,7 @@ namespace mpedit {
                 case static_cast<uint8_t>(proto::Opcode::KickPlayer):
                 case static_cast<uint8_t>(proto::Opcode::BanPlayer):
                 case static_cast<uint8_t>(proto::Opcode::ServerMessage):
+                case static_cast<uint8_t>(proto::Opcode::SetFrozen):
                 case static_cast<uint8_t>(proto::Opcode::Error):
                     return true;
                 default:
@@ -492,7 +493,8 @@ std::string P2PManager::getSignalingUrl() {
 
             ChannelType ch = ChannelType::Reliable;
             if (opcode == static_cast<uint8_t>(proto::Opcode::CursorUpdate) ||
-                opcode == static_cast<uint8_t>(proto::Opcode::PingUpdate)) {
+                opcode == static_cast<uint8_t>(proto::Opcode::PingUpdate) ||
+                opcode == static_cast<uint8_t>(proto::Opcode::VoiceData)) {
                 ch = ChannelType::Unreliable;
             }
             relayMessage(fromPlayerId, data, len, ch);
@@ -1457,11 +1459,14 @@ std::string P2PManager::getSignalingUrl() {
                             for (auto& cb : m_onStatus) cb(stateStr);
 
                             if (state == rtc::PeerConnection::State::Disconnected) {
-                                scheduleDisconnectCheck(0, 5000);
-                            } else if (state == rtc::PeerConnection::State::Failed ||
-                                       state == rtc::PeerConnection::State::Closed) {
+                                // Mobile apps can suspend networking when minimized; give time to resume.
+                                scheduleDisconnectCheck(0, 45000);
+                            } else if (state == rtc::PeerConnection::State::Failed) {
+                                scheduleDisconnectCheck(0, 45000);
+                            } else if (state == rtc::PeerConnection::State::Closed) {
                                 onPeerDisconnected(0, true);
-                            } else if (state == rtc::PeerConnection::State::Connected) {
+                            } else if (state == rtc::PeerConnection::State::Connected ||
+                                       state == rtc::PeerConnection::State::Connecting) {
                                 cancelDisconnectCheck(0);
                             }
                         });
@@ -1708,14 +1713,19 @@ std::string P2PManager::getSignalingUrl() {
         pc->onStateChange([this, clientPlayerId](rtc::PeerConnection::State state) {
             if (state == rtc::PeerConnection::State::Disconnected) {
                 queueInMainThread([this, clientPlayerId]() {
-                    scheduleDisconnectCheck(clientPlayerId, 5000);
+                    // Mobile apps can suspend networking when minimized; give time to resume.
+                    scheduleDisconnectCheck(clientPlayerId, 45000);
                 });
-            } else if (state == rtc::PeerConnection::State::Failed ||
-                       state == rtc::PeerConnection::State::Closed) {
+            } else if (state == rtc::PeerConnection::State::Failed) {
+                queueInMainThread([this, clientPlayerId]() {
+                    scheduleDisconnectCheck(clientPlayerId, 45000);
+                });
+            } else if (state == rtc::PeerConnection::State::Closed) {
                 queueInMainThread([this, clientPlayerId]() {
                     onPeerDisconnected(clientPlayerId, true);
                 });
-            } else if (state == rtc::PeerConnection::State::Connected) {
+            } else if (state == rtc::PeerConnection::State::Connected ||
+                       state == rtc::PeerConnection::State::Connecting) {
                 queueInMainThread([this, clientPlayerId]() {
                     cancelDisconnectCheck(clientPlayerId);
                 });

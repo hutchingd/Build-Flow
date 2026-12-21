@@ -34,6 +34,7 @@ namespace mpedit {
         std::string status;
         bool isViewOnly = false;
         bool isBanned = false;
+        bool isFrozen = false;
         int ping = 0;
         std::string connectionType;
     };
@@ -88,6 +89,8 @@ namespace mpedit {
         std::vector<ChatMessage> const& getChatHistory() const;
 
         void setPlayerViewOnly(int id, bool viewOnly);
+        void setPlayerFrozen(int id, bool frozen);
+        bool isLocalPlayerFrozen() const;
         void setPlayerPing(int id, int ping);
         void setPlayerConnectionType(int id, std::string const& type);
         std::vector<PlayerInfo> const& getPlayers() const;

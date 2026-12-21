@@ -415,6 +415,16 @@ namespace mpedit {
                     pc.playtestIcon2->setVisible(false);
                 }
                 
+                auto safeFrame = [](int id) { return id > 0 ? id : 1; };
+                cubeFrame = safeFrame(cubeFrame);
+                shipFrame = safeFrame(shipFrame);
+                ballFrame = safeFrame(ballFrame);
+                ufoFrame = safeFrame(ufoFrame);
+                waveFrame = safeFrame(waveFrame);
+                robotFrame = safeFrame(robotFrame);
+                spiderFrame = safeFrame(spiderFrame);
+                swingFrame = safeFrame(swingFrame);
+
                 int activeIconId = cubeFrame;
                 IconType activeIconType = IconType::Cube;
                 
@@ -551,8 +561,9 @@ namespace mpedit {
 
                 if (app.cursorType == 0) {
                     pc.drawNode->setVisible(false);
+                    int waveFrameSafe = app.waveFrame > 0 ? app.waveFrame : 1;
                     if (!pc.waveCursor) {
-                        pc.waveCursor = SimplePlayer::create(app.waveFrame);
+                        pc.waveCursor = SimplePlayer::create(waveFrameSafe);
                         if (pc.waveCursor) {
                             this->addChild(pc.waveCursor);
                         }
@@ -560,7 +571,7 @@ namespace mpedit {
                     if (pc.waveCursor) {
                         pc.waveCursor->setVisible(isVisible);
                         if (isVisible) {
-                            pc.waveCursor->updatePlayerFrame(app.waveFrame, IconType::Wave);
+                            pc.waveCursor->updatePlayerFrame(waveFrameSafe, IconType::Wave);
                             auto* gm = GameManager::sharedState();
                             if (gm) {
                                 auto c1 = gm->colorForIdx(app.col1);

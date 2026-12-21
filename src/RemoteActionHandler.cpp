@@ -405,6 +405,73 @@ namespace mpedit {
             }
         });
 
+        net.on(proto::Opcode::SetFrozen, [](int playerId, proto::Reader& reader) {
+            uint32_t targetId = reader.readU32();
+            bool frozen = reader.readBool();
+            if (reader.hasError()) return;
+            SessionManager::get().setPlayerFrozen(targetId, frozen);
+            if (targetId == SessionManager::get().getLocalPlayerId()) {
+                geode::queueInMainThread([frozen]() {
+                    auto* editor = LevelEditorLayer::get();
+                    if (!editor) return;
+
+
+                    if (frozen) {
+                        auto* existing = editor->getChildByID("mp-freeze-overlay"_spr);
+                        if (!existing) {
+                            auto* overlay = CCLayerColor::create({20, 20, 20, 120});
+                            overlay->setID("mp-freeze-overlay"_spr);
+                            overlay->setZOrder(99999);
+
+                            auto win = CCDirector::sharedDirector()->getWinSize();
+
+                            auto* title = CCLabelBMFont::create("You're frozen by the host", "bigFont.fnt");
+                            title->setScale(0.6f);
+                            title->setPosition({win.width / 2.f, win.height / 2.f + 25.f});
+                            overlay->addChild(title);
+
+                            auto* sub = CCLabelBMFont::create("Please wait...", "chatFont.fnt");
+                            sub->setScale(0.8f);
+                            sub->setPosition({win.width / 2.f, win.height / 2.f - 5.f});
+                            overlay->addChild(sub);
+
+                            auto* menu = CCMenu::create();
+                            menu->setPosition({0, 0});
+                            overlay->addChild(menu);
+
+
+                            auto* exitSpr = ButtonSprite::create("Exit", "goldFont.fnt", "GJ_button_06.png", 0.8f);
+                            auto* exitBtn2 = geode::cocos::CCMenuItemExt::createSpriteExtra(exitSpr, [](CCObject*) {
+                                auto& session = SessionManager::get();
+                                bool isDedicated = P2PManager::get().isDedicatedServer();
+                                auto* ed = LevelEditorLayer::get();
+                                auto* level = ed ? ed->m_level : nullptr;
+                                session.leaveSession();
+                                if (isDedicated && level) {
+                                    if (auto* glm = GameLevelManager::sharedState()) glm->deleteLevel(level);
+                                    auto* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
+                                    cocos2d::CCDirector::sharedDirector()->replaceScene(cocos2d::CCTransitionFade::create(0.5f, scene));
+                                    return;
+                                }
+                                auto* director = cocos2d::CCDirector::sharedDirector();
+                                director->popScene();
+                            });
+                            exitBtn2->setPosition({win.width / 2.f, win.height / 2.f - 50.f});
+                            menu->addChild(exitBtn2);
+
+                            editor->addChild(overlay);
+                        }
+                        geode::Notification::create("You were frozen by the host.", geode::NotificationIcon::Warning)->show();
+                    } else {
+                        if (auto* existing = editor->getChildByID("mp-freeze-overlay"_spr)) {
+                            existing->removeFromParent();
+                        }
+                        geode::Notification::create("You are no longer frozen.", geode::NotificationIcon::Success)->show();
+                    }
+                });
+            }
+        });
+
         net.on(proto::Opcode::Error, [](int playerId, proto::Reader& reader) {
             auto msg = proto::deserializeError(reader);
             if (reader.hasError()) return;

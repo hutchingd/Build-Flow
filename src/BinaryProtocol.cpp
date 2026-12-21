@@ -592,6 +592,14 @@ namespace mpedit::proto {
         return w.takeData();
     }
 
+    std::vector<uint8_t> serializeSetFrozen(int playerId, bool frozen) {
+        Writer w;
+        w.writeOpcode(Opcode::SetFrozen);
+        w.writeU32(static_cast<uint32_t>(playerId));
+        w.writeBool(frozen);
+        return w.takeData();
+    }
+
     ChatMessageMsg deserializeChatMessage(Reader& r) {
         ChatMessageMsg msg;
         msg.message = r.readString();

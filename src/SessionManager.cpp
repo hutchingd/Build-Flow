@@ -7,6 +7,7 @@
 #include "utils/ColorPalette.hpp"
 #include "RemoteActionHandler.hpp"
 #include "BinaryProtocol.hpp"
+#include "VoiceChatManager.hpp"
 #include <Geode/loader/Log.hpp>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/Geode.hpp>
@@ -159,6 +160,7 @@ namespace mpedit {
         
         auto sessionEndedCallbacks = m_onSessionEnded;
         clearNetworkHandlers();
+        VoiceChatManager::get().stop();
 
         m_role = Role::None;
         m_roomCode.clear();
@@ -198,7 +200,7 @@ namespace mpedit {
 
     bool SessionManager::isLocalPlayerViewOnly() const {
         if (auto p = getPlayer(m_localPlayerId)) {
-            return p->isViewOnly;
+            return p->isViewOnly || p->isFrozen;
         }
         return false;
     }
@@ -244,6 +246,22 @@ namespace mpedit {
                 return;
             }
         }
+    }
+
+    void SessionManager::setPlayerFrozen(int id, bool frozen) {
+        for (auto& p : m_players) {
+            if (p.id == id) {
+                p.isFrozen = frozen;
+                return;
+            }
+        }
+    }
+
+    bool SessionManager::isLocalPlayerFrozen() const {
+        if (auto p = getPlayer(m_localPlayerId)) {
+            return p->isFrozen;
+        }
+        return false;
     }
 
     void SessionManager::setPlayerPing(int id, int ping) {
@@ -406,6 +424,7 @@ namespace mpedit {
 
             SoundManager::get().preload();
             SoundManager::get().playConnected();
+            VoiceChatManager::get().start();
             geode::queueInMainThread([]() {
                 geode::Notification::create("Connected to server", cocos2d::CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png"))->show();
             });
@@ -516,83 +535,45 @@ namespace mpedit {
 
 
         net.onError([this](std::string const& err) {
-            if (m_role != Role::Client) {
-                geode::queueInMainThread([err]() {
-                    std::string reason;
-                    auto lower = geode::utils::string::toLower(err);
-                    if (lower.find("internet") != std::string::npos || lower.find("network") != std::string::npos || lower.find("offline") != std::string::npos) {
-                        reason = "No internet connection detected.";
-                    } else if (lower.find("timeout") != std::string::npos || lower.find("ping") != std::string::npos || lower.find("disconnect") != std::string::npos) {
-                        reason = "High ping / unstable connection.";
-                    } else {
-                        reason = err.empty() ? "Connection issue detected." : err;
-                    }
-                    geode::Notification::create("Reconnecting... " + reason, geode::NotificationIcon::Error)->show();
-                });
-                return;
-            }
-
-            // Don't auto-reconnect for join/setup failures (session was never established).
-            // Reconnecting in these cases causes repeated "Room not found"/join error popups.
-            if (m_localPlayerId < 0) {
-                return;
-            }
-
+            auto role = m_role;
+            bool isDedicated = P2PManager::get().isDedicatedServer();
+            int localId = m_localPlayerId;
             auto room = m_lastRoomCode;
             auto server = m_lastServerUrl;
             auto pass = m_lastPassword;
-            geode::queueInMainThread([room, server, pass, err]() {
-                if (P2PManager::get().isConnected()) return;
-                if (auto* scene = cocos2d::CCDirector::sharedDirector()->getRunningScene()) {
-                    if (scene->getChildByID("bf-reconnect-popup"_spr)) return;
-                }
-                if (SessionManager::get().isInSession()) {
-                    SessionManager::get().leaveSession();
-                }
-                SessionManager::get().setLastJoinTarget(room, server, pass);
-                SoundManager::get().playConnecting();
-                auto popup = ReconnectPopup::create();
-                if (popup) {
-                    popup->setID("bf-reconnect-popup"_spr);
-                    popup->show();
-                }
-                geode::Notification::create("Disconnected: " + err, geode::NotificationIcon::Warning)->show();
-            });
-        });
 
-        net.onPeerDisconnected([this](int playerId) {
-            PlayerInfo leftPlayer;
-            for (auto it = m_players.begin(); it != m_players.end(); ++it) {
-                if (it->id == playerId) {
-                    leftPlayer = *it;
-                    m_players.erase(it);
-                    break;
-                }
-            }
+            // Join/setup failures should not trigger reconnect loop.
+            bool canReconnect = (role == Role::Client && localId >= 0 && !room.empty() && !isDedicated);
 
-            if (!leftPlayer.name.empty()) {
-                addDisconnectedPlayer(leftPlayer);
-                auto callbacks = m_onPlayerLeft;
-                for (auto& [id, cb] : callbacks) cb(leftPlayer);
-
-                geode::queueInMainThread([leftPlayer] {
-                    geode::Notification::create(leftPlayer.name + " left", cocos2d::CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png"))->show();
+            if (canReconnect) {
+                geode::queueInMainThread([room, server, pass, err]() {
+                    if (P2PManager::get().isConnected()) return;
+                    if (auto* scene = cocos2d::CCDirector::sharedDirector()->getRunningScene()) {
+                        if (scene->getChildByID("bf-reconnect-popup"_spr)) return;
+                    }
+                    if (SessionManager::get().isInSession()) {
+                        SessionManager::get().leaveSession();
+                    }
+                    SessionManager::get().setLastJoinTarget(room, server, pass);
+                    SoundManager::get().playConnecting();
+                    auto popup = ReconnectPopup::create();
+                    if (popup) {
+                        popup->setID("bf-reconnect-popup"_spr);
+                        popup->show();
+                    }
+                    geode::Notification::create("Disconnected: " + err, geode::NotificationIcon::Warning)->show();
                 });
+                return;
             }
-        });
 
-        net.onError([this](std::string const& error) {
-            auto role = m_role;
             auto callbacks = m_onError;
-            bool isDedicated = P2PManager::get().isDedicatedServer();
             leaveSession();
-
             for (auto& [id, cb] : callbacks) {
-                cb(error);
+                cb(err);
             }
 
             if (role == Role::Client) {
-                geode::queueInMainThread([error, isDedicated]() {
+                geode::queueInMainThread([err, isDedicated]() {
                     if (auto* editor = LevelEditorLayer::get()) {
                         auto* director = cocos2d::CCDirector::sharedDirector();
                         if (isDedicated && editor->m_level) {
@@ -601,7 +582,7 @@ namespace mpedit {
                             }
                             auto* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
                             director->replaceScene(cocos2d::CCTransitionFade::create(0.5f, scene));
-                            geode::Notification::create(error, geode::NotificationIcon::Error)->show();
+                            geode::Notification::create(err, geode::NotificationIcon::Error)->show();
                             return;
                         }
                         if (auto* runningScene = director->getRunningScene()) {
@@ -626,9 +607,32 @@ namespace mpedit {
                                 director->popScene();
                             }
 
-                            geode::Notification::create(error, geode::NotificationIcon::Error)->show();
+                            geode::Notification::create(err, geode::NotificationIcon::Error)->show();
                         }
+                    } else {
+                        geode::Notification::create(err.empty() ? "Connection error" : err, geode::NotificationIcon::Error)->show();
                     }
+                });
+            }
+        });
+
+        net.onPeerDisconnected([this](int playerId) {
+            PlayerInfo leftPlayer;
+            for (auto it = m_players.begin(); it != m_players.end(); ++it) {
+                if (it->id == playerId) {
+                    leftPlayer = *it;
+                    m_players.erase(it);
+                    break;
+                }
+            }
+
+            if (!leftPlayer.name.empty()) {
+                addDisconnectedPlayer(leftPlayer);
+                auto callbacks = m_onPlayerLeft;
+                for (auto& [id, cb] : callbacks) cb(leftPlayer);
+
+                geode::queueInMainThread([leftPlayer] {
+                    geode::Notification::create(leftPlayer.name + " left", cocos2d::CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png"))->show();
                 });
             }
         });
@@ -674,6 +678,15 @@ namespace mpedit {
             this->setPlayerPing(playerId, static_cast<int>(pingData.ping));
             if (!pingData.connectionType.empty()) {
                 this->setPlayerConnectionType(playerId, pingData.connectionType);
+            }
+        });
+
+        net.on(proto::Opcode::VoiceData, [](int playerId, proto::Reader& reader) {
+            // reader is positioned after opcode; payload is [seq:u32][samples:u16][pcm]
+            const uint8_t* ptr = reader.currentPtr();
+            size_t len = reader.remaining();
+            if (ptr && len > 0) {
+                VoiceChatManager::get().onVoicePacket(playerId, ptr, len);
             }
         });
 

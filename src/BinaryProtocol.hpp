@@ -36,10 +36,12 @@ namespace mpedit::proto {
         KickPlayer        = 0x36,
         BanPlayer         = 0x37,
         ServerMessage     = 0x38,
+        SetFrozen         = 0x39,
 
         CursorUpdate      = 0x40,
         MoveBatch         = 0x41,
         ChatMessage       = 0x42,
+        VoiceData         = 0x43,
 
         Heartbeat         = 0x50,
         Ping              = 0x51,
@@ -271,6 +273,7 @@ namespace mpedit::proto {
         ActionSerializer::ColorChannelData const& data);
 
     std::vector<uint8_t> serializeChatMessage(std::string const& message);
+    std::vector<uint8_t> serializeSetFrozen(int playerId, bool frozen);
 
     std::vector<uint8_t> serializeSyncLevelStart(
         uint32_t totalChunks, uint32_t totalObjects,

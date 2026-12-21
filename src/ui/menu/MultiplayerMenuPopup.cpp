@@ -1289,13 +1289,13 @@ namespace mpedit {
         bool m_isDisconnected = false;
         
         bool init(PlayerInfo const& p, bool isDisconnected = false) {
-            if (!BasePopup::init(240.f, 220.f)) return false;
+            if (!BasePopup::init(240.f, 260.f)) return false;
             m_player = p;
             m_isDisconnected = isDisconnected;
             this->setTitle(m_isDisconnected ? "Player (Left)" : "Player Controls");
             
             auto layoutNode = CCMenu::create();
-            layoutNode->setContentSize({200.f, 150.f});
+            layoutNode->setContentSize({200.f, 190.f});
             layoutNode->setPosition(this->center() + cocos2d::CCPoint{0.f, -10.f});
             layoutNode->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
             m_mainLayer->addChild(layoutNode);
@@ -1304,6 +1304,10 @@ namespace mpedit {
                 auto viewSprite = ButtonSprite::create(m_player.isViewOnly ? "Remove View-Only" : "Make View-Only", "goldFont.fnt", "GJ_button_01.png", 0.6f);
                 auto viewBtn = CCMenuItemSpriteExtra::create(viewSprite, this, menu_selector(PlayerControlsPopup::onToggleViewOnly));
                 layoutNode->addChild(viewBtn);
+
+                auto freezeSprite = ButtonSprite::create(m_player.isFrozen ? "Unfreeze" : "Freeze", "goldFont.fnt", m_player.isFrozen ? "GJ_button_01.png" : "GJ_button_06.png", 0.6f);
+                auto freezeBtn = CCMenuItemSpriteExtra::create(freezeSprite, this, menu_selector(PlayerControlsPopup::onToggleFreeze));
+                layoutNode->addChild(freezeBtn);
                 
                 auto kickSprite = ButtonSprite::create("Kick", "goldFont.fnt", "GJ_button_06.png", 0.6f);
                 auto kickBtn = CCMenuItemSpriteExtra::create(kickSprite, this, menu_selector(PlayerControlsPopup::onKick));
@@ -1341,6 +1345,13 @@ namespace mpedit {
             bool newValue = !m_player.isViewOnly;
             sendAction(proto::Opcode::SetViewOnly, true, newValue);
             SessionManager::get().setPlayerViewOnly(m_player.id, newValue);
+            if (MultiplayerMenuPopup::s_instance) MultiplayerMenuPopup::s_instance->setupActiveSession();
+        }
+
+        void onToggleFreeze(CCObject*) {
+            bool newValue = !m_player.isFrozen;
+            sendAction(proto::Opcode::SetFrozen, true, newValue);
+            SessionManager::get().setPlayerFrozen(m_player.id, newValue);
             if (MultiplayerMenuPopup::s_instance) MultiplayerMenuPopup::s_instance->setupActiveSession();
         }
 
