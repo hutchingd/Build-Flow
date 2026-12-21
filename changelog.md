@@ -1,3 +1,9 @@
+# 1.0.61
+- Added voice proximity (players farther away sound quieter/silent based on editor distance).
+- Added per-player voice mute button in player list (host or client can mute a specific player locally).
+- Added voice quality setting (Auto/High/Low) with adaptive lower quality for high ping/slow connections to reduce latency and bandwidth.
+- Reduced voice playback buffer on bad connections to minimize voice lag buildup.
+
 # 1.0.6
 - Added voice chat (mic toggle, permission prompt, Android mic capture, visualizer indicator).
 - Added host freeze/unfreeze control (frozen users can't edit; frozen overlay/message).

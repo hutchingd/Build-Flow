@@ -8,7 +8,7 @@
     },
     "id": "d050.rgd.buildflow",
     "name": "Build Flow",
-    "version": "v1.0.6",
+    "version": "v1.0.61",
     "developer": "RGDPS Dev Team",
     "description": "Build Flow for RGD (Rick GDPS) — real-time collaborative level editing. Host a session and build together with friends.",
     "dependencies": {
