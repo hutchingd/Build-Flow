@@ -1,8 +1,5 @@
 #include <Geode/Geode.hpp>
-#ifdef GEODE_IS_ANDROID
-#include <Geode/cocos/platform/android/jni/JniHelper.h>
-#include <jni.h>
-#endif
+#include <Geode/utils/permission.hpp>
 #include <Geode/modify/EditorPauseLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
@@ -1965,75 +1962,25 @@ class $modify(MPEditorUI, EditorUI) {
     }
 
     bool ensureMicPermission() {
-#ifdef GEODE_IS_ANDROID
-        // Request RECORD_AUDIO at runtime on Android. If not granted yet, trigger prompt and return false.
-        // Use Activity APIs directly (no androidx dependency). Defensive: any JNI issue => don't start capture.
-        JniMethodInfo t;
-        if (!cocos2d::JniHelper::getStaticMethodInfo(t, "org/cocos2dx/lib/Cocos2dxHelper", "getActivity", "()Landroid/app/Activity;")) {
-            geode::Notification::create("Mic permission unavailable", geode::NotificationIcon::Warning)->show();
-            return false;
-        }
-        jobject activity = t.env->CallStaticObjectMethod(t.classID, t.methodID);
-        if (!activity) {
-            t.env->DeleteLocalRef(t.classID);
-            geode::Notification::create("Mic permission unavailable", geode::NotificationIcon::Warning)->show();
-            return false;
-        }
-
-        jclass activityClass = t.env->GetObjectClass(activity);
-        jmethodID checkSelfPermission = t.env->GetMethodID(activityClass, "checkSelfPermission", "(Ljava/lang/String;)I");
-        jmethodID requestPermissions = t.env->GetMethodID(activityClass, "requestPermissions", "([Ljava/lang/String;I)V");
-        if (!checkSelfPermission || !requestPermissions) {
-            if (t.env->ExceptionCheck()) t.env->ExceptionClear();
-            t.env->DeleteLocalRef(activityClass);
-            t.env->DeleteLocalRef(activity);
-            t.env->DeleteLocalRef(t.classID);
-            geode::Notification::create("Mic permission unavailable", geode::NotificationIcon::Warning)->show();
-            return false;
-        }
-
-        jstring perm = t.env->NewStringUTF("android.permission.RECORD_AUDIO");
-        jint granted = t.env->CallIntMethod(activity, checkSelfPermission, perm);
-        const jint PERMISSION_GRANTED = 0;
-        if (granted == PERMISSION_GRANTED) {
-            if (t.env->ExceptionCheck()) t.env->ExceptionClear();
-            t.env->DeleteLocalRef(perm);
-            t.env->DeleteLocalRef(activityClass);
-            t.env->DeleteLocalRef(activity);
-            t.env->DeleteLocalRef(t.classID);
+        using namespace geode::utils::permission;
+        if (getPermissionStatus(Permission::RecordAudio)) {
             return true;
         }
 
-        jclass stringClass = t.env->FindClass("java/lang/String");
-        jobjectArray arr = t.env->NewObjectArray(1, stringClass, perm);
-        t.env->CallVoidMethod(activity, requestPermissions, arr, (jint)0xB1C);
-
-        if (t.env->ExceptionCheck()) t.env->ExceptionClear();
-        t.env->DeleteLocalRef(arr);
-        t.env->DeleteLocalRef(stringClass);
-        t.env->DeleteLocalRef(perm);
-        t.env->DeleteLocalRef(activityClass);
-        t.env->DeleteLocalRef(activity);
-        t.env->DeleteLocalRef(t.classID);
-
-        geode::Notification::create("Allow microphone permission, then tap mic again", geode::NotificationIcon::Warning)->show();
+        requestPermission(Permission::RecordAudio, [](bool granted) {
+            if (granted) {
+                geode::Notification::create("Microphone permission granted. Tap mic again.", geode::NotificationIcon::Success)->show();
+            } else {
+                geode::Notification::create("Microphone permission denied.", geode::NotificationIcon::Warning)->show();
+            }
+        });
+        geode::Notification::create("Allow microphone permission, then tap mic again", geode::NotificationIcon::Info)->show();
         return false;
-#else
-        return true;
-#endif
     }
 
     void onToggleMic(cocos2d::CCObject*) {
         if (!SessionManager::get().isInSession()) return;
         auto& vc = VoiceChatManager::get();
-#ifdef GEODE_IS_ANDROID
-        // Android mic capture is unstable on some APKs (native audio backend crash, no mod log).
-        // Keep it safely disabled for now.
-        (void)vc;
-        geode::Notification::create("Voice chat mic is not supported on this Android build yet", geode::NotificationIcon::Warning)->show();
-        this->updateMicButton();
-        return;
-#else
         if (vc.isMuted()) {
             if (!this->ensureMicPermission()) {
                 this->updateMicButton();
@@ -2046,7 +1993,6 @@ class $modify(MPEditorUI, EditorUI) {
             geode::Notification::create("Mic off", geode::NotificationIcon::Info)->show();
         }
         this->updateMicButton();
-#endif
     }
 
     void setupMicButton() {
