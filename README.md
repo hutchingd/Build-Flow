@@ -18,7 +18,9 @@ Host a session, invite your friends with a room code, and build levels together 
 - **Smart Object Locking:** Automatically locks selected objects to prevent multiple players from editing the same objects, ensuring no race conditions or crashes.
 - **Session HUD & Player List:** Keep track of room details with a player list and status overlay showing the active session code. You can also see player cube icons next to their names.
 - **In-Game Chat:** Press `/` to quickly send a message in the editor, or use the full chat menu. Messages appear directly above your cursor.
+- **Voice Chat:** In-session voice chat with a mic toggle button in the editor toolbar (muted by default). A small left-side indicator shows who is speaking (cube, name, and audio visualizer) and fades out when silent.
 - **View-Only Mode:** Lock players into view-only mode to prevent griefing, or set your room to default to view-only for public showcases.
+- **Host Freeze Control:** Hosts can freeze/unfreeze players from the player controls. Frozen players see a freeze overlay and can't edit until unfrozen (with an Exit option).
 - **Camera Jumping:** Click the view button next to a player's name in the player list to instantly jump to their camera position.
 - **Dedicated Servers:** Host headless servers and allow players to connect directly via IP using the Servers menu.
 - **Version Mismatch Warning:** Shows a warning popup before joining if your mod version is different from the host’s version.
