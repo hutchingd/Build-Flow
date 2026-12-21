@@ -1,4 +1,8 @@
 #include <Geode/Geode.hpp>
+#ifdef GEODE_IS_ANDROID
+#include <Geode/cocos/platform/android/jni/JniHelper.h>
+#include <jni.h>
+#endif
 #include <Geode/modify/EditorPauseLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
@@ -1960,10 +1964,74 @@ class $modify(MPEditorUI, EditorUI) {
         }
     }
 
+    bool ensureMicPermission() {
+#ifdef GEODE_IS_ANDROID
+        // Request RECORD_AUDIO at runtime on Android. If not granted yet, trigger prompt and return false.
+        JniMethodInfo t;
+        if (!cocos2d::JniHelper::getStaticMethodInfo(t, "org/cocos2dx/lib/Cocos2dxHelper", "getActivity", "()Landroid/app/Activity;")) {
+            return true; // can't check, best effort
+        }
+        jobject activity = t.env->CallStaticObjectMethod(t.classID, t.methodID);
+        if (!activity) return true;
+
+        jclass contextCompatClass = t.env->FindClass("androidx/core/content/ContextCompat");
+        jclass activityCompatClass = t.env->FindClass("androidx/core/app/ActivityCompat");
+        if (!contextCompatClass || !activityCompatClass) {
+            if (t.env->ExceptionCheck()) t.env->ExceptionClear();
+            t.env->DeleteLocalRef(activity);
+            t.env->DeleteLocalRef(t.classID);
+            return true;
+        }
+
+        jmethodID checkSelfPermission = t.env->GetStaticMethodID(contextCompatClass, "checkSelfPermission", "(Landroid/content/Context;Ljava/lang/String;)I");
+        jstring perm = t.env->NewStringUTF("android.permission.RECORD_AUDIO");
+        jint granted = t.env->CallStaticIntMethod(contextCompatClass, checkSelfPermission, activity, perm);
+
+        const jint PERMISSION_GRANTED = 0;
+        if (granted == PERMISSION_GRANTED) {
+            t.env->DeleteLocalRef(perm);
+            t.env->DeleteLocalRef(contextCompatClass);
+            t.env->DeleteLocalRef(activityCompatClass);
+            t.env->DeleteLocalRef(activity);
+            t.env->DeleteLocalRef(t.classID);
+            return true;
+        }
+
+        jclass stringClass = t.env->FindClass("java/lang/String");
+        jobjectArray arr = t.env->NewObjectArray(1, stringClass, perm);
+        jmethodID requestPerms = t.env->GetStaticMethodID(activityCompatClass, "requestPermissions", "(Landroid/app/Activity;[Ljava/lang/String;I)V");
+        t.env->CallStaticVoidMethod(activityCompatClass, requestPerms, activity, arr, (jint)0xB1C);
+
+        t.env->DeleteLocalRef(arr);
+        t.env->DeleteLocalRef(stringClass);
+        t.env->DeleteLocalRef(perm);
+        t.env->DeleteLocalRef(contextCompatClass);
+        t.env->DeleteLocalRef(activityCompatClass);
+        t.env->DeleteLocalRef(activity);
+        t.env->DeleteLocalRef(t.classID);
+        if (t.env->ExceptionCheck()) t.env->ExceptionClear();
+
+        geode::Notification::create("Allow microphone permission, then tap mic again", geode::NotificationIcon::Warning)->show();
+        return false;
+#else
+        return true;
+#endif
+    }
+
     void onToggleMic(cocos2d::CCObject*) {
         if (!SessionManager::get().isInSession()) return;
         auto& vc = VoiceChatManager::get();
-        vc.toggleMute();
+        if (vc.isMuted()) {
+            if (!this->ensureMicPermission()) {
+                this->updateMicButton();
+                return;
+            }
+            vc.setMuted(false);
+            geode::Notification::create("Mic on", geode::NotificationIcon::Success)->show();
+        } else {
+            vc.setMuted(true);
+            geode::Notification::create("Mic off", geode::NotificationIcon::Info)->show();
+        }
         this->updateMicButton();
     }
 
