@@ -81,11 +81,17 @@ void VoiceIndicatorNode::update(float dt) {
         if (!playBtn) playBtn = parent->getChildByIDRecursive("preview-button");
         if (playBtn) {
             auto world = playBtn->getParent() ? playBtn->getParent()->convertToWorldSpace(playBtn->getPosition()) : playBtn->getPosition();
-            // place to the left of play button, small
-            this->setPosition({world.x - 70.f, world.y - 8.f});
+            auto win = CCDirector::sharedDirector()->getWinSize();
+            float x = world.x + 35.f; // right side of play button
+            float y = world.y - 10.f;
+            // clamp on screen
+            x = std::clamp(x, 10.f, win.width - 80.f);
+            y = std::clamp(y, 20.f, win.height - 20.f);
+            this->setPosition({x, y});
         } else {
-            // fallback: bottom-left
-            this->setPosition({78.f, 22.f});
+            // fallback: near bottom-center (close to play controls)
+            auto win = CCDirector::sharedDirector()->getWinSize();
+            this->setPosition({win.width / 2.f + 60.f, 30.f});
         }
     }
 
