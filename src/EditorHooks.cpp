@@ -2026,6 +2026,14 @@ class $modify(MPEditorUI, EditorUI) {
     void onToggleMic(cocos2d::CCObject*) {
         if (!SessionManager::get().isInSession()) return;
         auto& vc = VoiceChatManager::get();
+#ifdef GEODE_IS_ANDROID
+        // Android mic capture is unstable on some APKs (native audio backend crash, no mod log).
+        // Keep it safely disabled for now.
+        (void)vc;
+        geode::Notification::create("Voice chat mic is not supported on this Android build yet", geode::NotificationIcon::Warning)->show();
+        this->updateMicButton();
+        return;
+#else
         if (vc.isMuted()) {
             if (!this->ensureMicPermission()) {
                 this->updateMicButton();
@@ -2038,6 +2046,7 @@ class $modify(MPEditorUI, EditorUI) {
             geode::Notification::create("Mic off", geode::NotificationIcon::Info)->show();
         }
         this->updateMicButton();
+#endif
     }
 
     void setupMicButton() {
