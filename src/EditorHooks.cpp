@@ -2019,7 +2019,9 @@ class $modify(MPEditorUI, EditorUI) {
         }
 
         bool muted = VoiceChatManager::get().isMuted();
-        cocos2d::CCNode* spr = cocos2d::CCSprite::createWithSpriteFrameName(muted ? "GJ_musicOffBtn_001.png" : "GJ_musicOnBtn_001.png");
+        auto iconPath = geode::Mod::get()->getResourcesDir() / (muted ? "deafen-icon-on.png" : "deafen-icon-off.png");
+        cocos2d::CCNode* spr = cocos2d::CCSprite::create(iconPath.string().c_str());
+        if (!spr) spr = cocos2d::CCSprite::createWithSpriteFrameName(muted ? "GJ_musicOffBtn_001.png" : "GJ_musicOnBtn_001.png");
         if (!spr) spr = ButtonSprite::create(muted ? "Mic" : "Mic", "goldFont.fnt", "GJ_button_04.png", 0.7f);
         {
             auto sprSize = spr->getContentSize();
@@ -2055,7 +2057,9 @@ class $modify(MPEditorUI, EditorUI) {
         btn->setVisible(showBtn);
 
         bool muted = VoiceChatManager::get().isMuted();
-        cocos2d::CCNode* spr = cocos2d::CCSprite::createWithSpriteFrameName(muted ? "GJ_musicOffBtn_001.png" : "GJ_musicOnBtn_001.png");
+        auto iconPath = geode::Mod::get()->getResourcesDir() / (muted ? "deafen-icon-on.png" : "deafen-icon-off.png");
+        cocos2d::CCNode* spr = cocos2d::CCSprite::create(iconPath.string().c_str());
+        if (!spr) spr = cocos2d::CCSprite::createWithSpriteFrameName(muted ? "GJ_musicOffBtn_001.png" : "GJ_musicOnBtn_001.png");
         if (!spr) spr = ButtonSprite::create(muted ? "Mic" : "Mic", "goldFont.fnt", "GJ_button_04.png", 0.7f);
         if (spr) {
             auto* refBtn = btn->getParent() ? btn->getParent()->getChildByID("grid-controls-button") : nullptr;

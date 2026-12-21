@@ -23,9 +23,10 @@ VoiceIndicatorNode* VoiceIndicatorNode::create() {
 
 bool VoiceIndicatorNode::init() {
     if (!CCNode::init()) return false;
-    auto win = CCDirector::sharedDirector()->getWinSize();
-    this->setPosition({8.f, win.height / 2.f - 60.f});
-    this->setContentSize({120.f, 120.f});
+    // Place near editor zoom (+/- magnifying) controls at bottom-left.
+    this->setPosition({78.f, 22.f});
+    this->setContentSize({120.f, 60.f});
+    this->setScale(0.85f);
     this->scheduleUpdate();
     return true;
 }
