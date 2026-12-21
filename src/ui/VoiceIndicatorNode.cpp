@@ -23,8 +23,6 @@ VoiceIndicatorNode* VoiceIndicatorNode::create() {
 
 bool VoiceIndicatorNode::init() {
     if (!CCNode::init()) return false;
-    // Place near editor zoom (+/- magnifying) controls at bottom-left.
-    this->setPosition({78.f, 22.f});
     this->setContentSize({120.f, 60.f});
     this->setScale(0.85f);
     this->scheduleUpdate();
@@ -75,6 +73,21 @@ void VoiceIndicatorNode::update(float dt) {
         return;
     }
     this->setVisible(true);
+
+    // Position next to play/playtest button.
+    if (auto* parent = this->getParent()) {
+        CCNode* playBtn = parent->getChildByIDRecursive("playtest-button");
+        if (!playBtn) playBtn = parent->getChildByIDRecursive("play-button");
+        if (!playBtn) playBtn = parent->getChildByIDRecursive("preview-button");
+        if (playBtn) {
+            auto world = playBtn->getParent() ? playBtn->getParent()->convertToWorldSpace(playBtn->getPosition()) : playBtn->getPosition();
+            // place to the left of play button, small
+            this->setPosition({world.x - 70.f, world.y - 8.f});
+        } else {
+            // fallback: bottom-left
+            this->setPosition({78.f, 22.f});
+        }
+    }
 
     auto speakers = VoiceChatManager::get().getRecentSpeakers(0.35f);
     std::unordered_map<int, float> speaking;
