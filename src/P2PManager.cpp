@@ -833,6 +833,8 @@ std::string P2PManager::getSignalingUrl() {
                     auto roomCode = json.get<std::string>("roomCode").unwrapOr("");
                     m_signalingRoomId = json.get<std::string>("roomId").unwrapOr("");
                     m_hostToken = json.get<std::string>("hostToken").unwrapOr("");
+                    if (m_hostToken.empty()) m_hostToken = json.get<std::string>("token").unwrapOr("");
+                    if (m_hostToken.empty()) m_hostToken = json.get<std::string>("roomToken").unwrapOr("");
 
                     m_turnServers.clear();
                     if (json.contains("turnServers") && json["turnServers"].isArray()) {
@@ -956,9 +958,15 @@ std::string P2PManager::getSignalingUrl() {
         req.header("ngrok-skip-browser-warning", "1");
         req.timeout(asp::Duration::fromSecs(30));
         if (role == "host") {
-            if (!m_hostToken.empty()) req.header("X-Room-Token", m_hostToken);
+            if (!m_hostToken.empty()) {
+                req.header("X-Room-Token", m_hostToken);
+                req.header("Authorization", "Bearer " + m_hostToken);
+            }
         } else {
-            if (!m_playerToken.empty()) req.header("X-Player-Token", m_playerToken);
+            if (!m_playerToken.empty()) {
+                req.header("X-Player-Token", m_playerToken);
+                req.header("Authorization", "Bearer " + m_playerToken);
+            }
         }
 
         m_signalPollListener.spawn(
@@ -1027,9 +1035,15 @@ std::string P2PManager::getSignalingUrl() {
         {
             std::lock_guard lock(m_stateMutex);
             if (m_role == Role::Host) {
-                if (!m_hostToken.empty()) req.header("X-Room-Token", m_hostToken);
+                if (!m_hostToken.empty()) {
+                    req.header("X-Room-Token", m_hostToken);
+                    req.header("Authorization", "Bearer " + m_hostToken);
+                }
             } else {
-                if (!m_playerToken.empty()) req.header("X-Player-Token", m_playerToken);
+                if (!m_playerToken.empty()) {
+                    req.header("X-Player-Token", m_playerToken);
+                    req.header("Authorization", "Bearer " + m_playerToken);
+                }
             }
         }
         req.bodyJSON(msg);
@@ -1293,6 +1307,8 @@ std::string P2PManager::getSignalingUrl() {
                     auto json = res.json().unwrapOr(matjson::Value());
                     m_localPlayerId = json.get<int>("playerId").unwrapOr(-1);
                     m_playerToken = json.get<std::string>("playerToken").unwrapOr("");
+                    if (m_playerToken.empty()) m_playerToken = json.get<std::string>("token").unwrapOr("");
+                    if (m_playerToken.empty()) m_playerToken = json.get<std::string>("clientToken").unwrapOr("");
                     auto hostName = json.get<std::string>("hostName").unwrapOr("Host");
                     auto hostIconStr = json.get<std::string>("hostIconStr").unwrapOr("");
                     int hostColorIndex = json.get<int>("hostColorIndex").unwrapOr(0);
