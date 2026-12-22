@@ -1,3 +1,8 @@
+# 1.0.64
+- Fixed signaling authentication failures (403) by accepting alternate token field names and sending bearer-token fallback header.
+- Fixed host disconnect detection/toast behavior and added lockdown join-block popup.
+- Reduced package size by stripping Android binaries and using zstd/optimized packaging.
+
 # 1.0.62
 - Fixed playtest stop crash (`LevelEditorLayer::quickUpdateAllPositions`) by buffering live remote actions and deferring full level syncs until after playtest ends.
 - Pruned paired orange teleport portals from undo/redo history on remote delete/update.
