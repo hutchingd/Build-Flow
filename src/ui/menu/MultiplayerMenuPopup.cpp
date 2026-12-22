@@ -1301,16 +1301,16 @@ namespace mpedit {
             if (isHost && !isSelf && !m_isDisconnected) buttonCount += 3; // view-only, freeze, kick
             if (isHost && !isSelf) buttonCount += 2; // ban, revert
 
-            float popupW = 260.f;
-            float infoH = 95.f;
-            float buttonsH = buttonCount > 0 ? (buttonCount * 28.f + 20.f) : 0.f;
-            float popupH = 60.f + infoH + buttonsH + (buttonCount > 0 ? 20.f : 10.f);
-            if (popupH < 170.f) popupH = 170.f;
+            float popupW = 280.f;
+            float infoH = 55.f;
+            float buttonsH = buttonCount > 0 ? (buttonCount * 24.f + 10.f) : 0.f;
+            float popupH = 55.f + infoH + buttonsH + 10.f;
+            if (popupH < 150.f) popupH = 150.f;
 
             if (!BasePopup::init(popupW, popupH)) return false;
             this->setTitle(m_isDisconnected ? "Player (Left)" : "Player Controls");
 
-            float infoY = m_size.height - 52.f;
+            float infoY = m_size.height - 48.f;
             auto nameLabel = CCLabelBMFont::create(m_player.name.c_str(), "bigFont.fnt");
             nameLabel->setScale(0.45f);
             nameLabel->setPosition({m_size.width / 2.f, infoY});
@@ -1320,41 +1320,41 @@ namespace mpedit {
 
             if (buttonCount > 0) {
                 auto layoutNode = CCMenu::create();
-                layoutNode->setContentSize({220.f, buttonsH});
-                layoutNode->setPosition(this->center() + cocos2d::CCPoint{0.f, -42.f});
-                layoutNode->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
+                layoutNode->setContentSize({240.f, buttonsH});
+                layoutNode->setPosition(this->center() + cocos2d::CCPoint{0.f, -35.f});
+                layoutNode->setLayout(ColumnLayout::create()->setGap(4.f)->setAxisReverse(true));
                 m_mainLayer->addChild(layoutNode);
 
                 // Local-only voice mute (available to both host and client)
                 if (!isSelf && !m_isDisconnected) {
                     bool muted = VoiceChatManager::get().isPlayerMuted(m_player.id);
-                    auto muteSprite = ButtonSprite::create(muted ? "Unmute Voice" : "Mute Voice", "goldFont.fnt", muted ? "GJ_button_01.png" : "GJ_button_06.png", 0.6f);
+                    auto muteSprite = ButtonSprite::create(muted ? "Unmute Voice" : "Mute Voice", "goldFont.fnt", muted ? "GJ_button_01.png" : "GJ_button_06.png", 0.5f);
                     auto muteBtn = CCMenuItemSpriteExtra::create(muteSprite, this, menu_selector(PlayerControlsPopup::onToggleVoiceMute));
                     layoutNode->addChild(muteBtn);
                 }
                 
                 if (isHost && !isSelf && !m_isDisconnected) {
-                    auto viewSprite = ButtonSprite::create(m_player.isViewOnly ? "Remove View-Only" : "Make View-Only", "goldFont.fnt", "GJ_button_01.png", 0.6f);
+                    auto viewSprite = ButtonSprite::create(m_player.isViewOnly ? "Remove View-Only" : "Make View-Only", "goldFont.fnt", "GJ_button_01.png", 0.5f);
                     auto viewBtn = CCMenuItemSpriteExtra::create(viewSprite, this, menu_selector(PlayerControlsPopup::onToggleViewOnly));
                     layoutNode->addChild(viewBtn);
 
-                    auto freezeSprite = ButtonSprite::create(m_player.isFrozen ? "Unfreeze" : "Freeze", "goldFont.fnt", m_player.isFrozen ? "GJ_button_01.png" : "GJ_button_06.png", 0.6f);
+                    auto freezeSprite = ButtonSprite::create(m_player.isFrozen ? "Unfreeze" : "Freeze", "goldFont.fnt", m_player.isFrozen ? "GJ_button_01.png" : "GJ_button_06.png", 0.55f);
                     auto freezeBtn = CCMenuItemSpriteExtra::create(freezeSprite, this, menu_selector(PlayerControlsPopup::onToggleFreeze));
                     layoutNode->addChild(freezeBtn);
                     
-                    auto kickSprite = ButtonSprite::create("Kick", "goldFont.fnt", "GJ_button_06.png", 0.6f);
+                    auto kickSprite = ButtonSprite::create("Kick", "goldFont.fnt", "GJ_button_06.png", 0.5f);
                     auto kickBtn = CCMenuItemSpriteExtra::create(kickSprite, this, menu_selector(PlayerControlsPopup::onKick));
                     layoutNode->addChild(kickBtn);
                 }
                 
                 if (isHost && !isSelf) {
-                    auto banSprite = ButtonSprite::create("Ban", "goldFont.fnt", "GJ_button_06.png", 0.6f);
+                    auto banSprite = ButtonSprite::create("Ban", "goldFont.fnt", "GJ_button_06.png", 0.5f);
                     auto banBtn = CCMenuItemSpriteExtra::create(banSprite, this, menu_selector(PlayerControlsPopup::onBan));
                     layoutNode->addChild(banBtn);
                 }
 
                 if (isHost && !isSelf) {
-                    auto revertSprite = ButtonSprite::create("Revert Changes", "goldFont.fnt", "GJ_button_06.png", 0.6f);
+                    auto revertSprite = ButtonSprite::create("Revert Changes", "goldFont.fnt", "GJ_button_06.png", 0.5f);
                     auto revertBtn = CCMenuItemSpriteExtra::create(revertSprite, this, menu_selector(PlayerControlsPopup::onRevert));
                     layoutNode->addChild(revertBtn);
                 }
@@ -2421,6 +2421,18 @@ namespace mpedit {
         customBtn->setPosition(customMenu->getContentSize() / 2.f);
         customMenu->addChild(customBtn);
         topRow->addChild(customMenu);
+
+        if (session.getRole() == SessionManager::Role::Host) {
+            bool locked = P2PManager::get().isLockdown();
+            auto lockSprite = ButtonSprite::create(locked ? "Unlock" : "Lockdown", "goldFont.fnt", locked ? "GJ_button_02.png" : "GJ_button_06.png", 0.8f);
+            lockSprite->setScale(0.45f);
+            auto lockBtn = CCMenuItemSpriteExtra::create(lockSprite, this, menu_selector(MultiplayerMenuPopup::onToggleLockdown));
+            auto lockMenu = CCMenu::create();
+            lockMenu->setContentSize(lockBtn->getScaledContentSize());
+            lockBtn->setPosition(lockMenu->getContentSize() / 2.f);
+            lockMenu->addChild(lockBtn);
+            topRow->addChild(lockMenu);
+        }
         
         topRow->updateLayout();
 
@@ -2665,6 +2677,16 @@ namespace mpedit {
     void MultiplayerMenuPopup::onCopyCode(CCObject*) {
         geode::utils::clipboard::write(SessionManager::get().getRoomCode());
         geode::Notification::create("Copied!", CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png"))->show();
+    }
+
+    void MultiplayerMenuPopup::onToggleLockdown(CCObject*) {
+        bool locked = !P2PManager::get().isLockdown();
+        P2PManager::get().setLockdown(locked);
+        geode::Notification::create(
+            locked ? "Lockdown enabled: new joins blocked" : "Lockdown disabled",
+            locked ? geode::NotificationIcon::Warning : geode::NotificationIcon::Success
+        )->show();
+        this->setupActiveSession();
     }
 
     void MultiplayerMenuPopup::onCustomizeAppearance(CCObject*) {

@@ -56,6 +56,8 @@ namespace mpedit {
 
         void disconnectPeer(int playerId);
         void banPlayer(std::string const& playerName);
+        void setLockdown(bool enabled) { m_lockdown = enabled; }
+        bool isLockdown() const { return m_lockdown; }
 
 
         struct RoomSettings {
@@ -259,6 +261,7 @@ namespace mpedit {
         void extendFastPoll();
 
         bool m_isDedicated = false;
+        bool m_lockdown = false;
         std::shared_ptr<rtc::WebSocket> m_webSocket;
         std::shared_ptr<std::atomic<bool>> m_waitingTimerFlag;
         std::atomic<int> m_connectionAttemptId{0};

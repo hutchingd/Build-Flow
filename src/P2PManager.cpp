@@ -327,7 +327,7 @@ std::string P2PManager::getSignalingUrl() {
             {
                 std::lock_guard lock(m_peersMutex);
                 for (auto& [id, peer] : m_peers) {
-                    if (!peer.ready) continue;
+                    if (!peer.ready && !(m_role == Role::Client && id == 0)) continue;
                     auto secs = std::chrono::duration_cast<std::chrono::seconds>(now - peer.lastSeen).count();
                     if (secs >= 20) {
                         timedOut.push_back(id);
@@ -475,6 +475,11 @@ std::string P2PManager::getSignalingUrl() {
 
         if (m_role == Role::Host && fromPlayerId != 0) {
             if (opcode == static_cast<uint8_t>(proto::Opcode::PlayerJoined)) {
+                if (m_lockdown) {
+                    // Lockdown: block new joins.
+                    scheduleDisconnectCheck(fromPlayerId, 100);
+                    return;
+                }
                 if (len > 1) {
                     proto::Reader r(data + 1, len - 1);
                     auto pj = proto::deserializePlayerJoined(r);
@@ -1328,6 +1333,7 @@ std::string P2PManager::getSignalingUrl() {
                     hostPeer.playerName = hostName;
                     hostPeer.colorIndex = hostColorIndex;
                     hostPeer.iconStr = hostIconStr;
+                    hostPeer.lastSeen = std::chrono::steady_clock::now();
 
                     int myId = m_localPlayerId;
 

@@ -2732,66 +2732,48 @@ class $modify(MPLevelSettingsLayer, LevelSettingsLayer) {
 
 #ifndef GEODE_IS_IOS
     void onClose(cocos2d::CCObject* sender) {
-        LevelSettingsLayer::onClose(sender);
-
         auto& handler = RemoteActionHandler::get();
-        if (handler.isProcessingRemote() || !handler.isInitialSyncCompleted()) {
-            s_levelSettingsCache.erase(this);
-            return;
-        }
-
         auto& session = SessionManager::get();
-        if (!session.isInSession()) {
-            s_levelSettingsCache.erase(this);
-            return;
-        }
-
-        auto editor = LevelEditorLayer::get();
-        if (editor && editor->m_levelSettings) {
-            syncColors();
-            ActionSerializer::LevelSettingsData settings;
-            settings.saveString = getLevelSettingsSaveString(editor);
-            settings.audioTrack = editor->m_level->m_audioTrack;
-            settings.songID = editor->m_level->m_songID;
-            settings.levelLength = editor->m_level->m_levelLength;
-            
-            RevertManager::get().onSettingsUpdated(session.getLocalPlayerId(), settings);
-            auto packet = proto::serializeUpdateSettings(settings);
-            P2PManager::get().send(std::move(packet), ChannelType::Reliable);
+        if (!handler.isProcessingRemote() && handler.isInitialSyncCompleted() && session.isInSession()) {
+            auto editor = LevelEditorLayer::get();
+            if (editor && editor->m_levelSettings) {
+                syncColors();
+                ActionSerializer::LevelSettingsData settings;
+                settings.saveString = getLevelSettingsSaveString(editor);
+                settings.audioTrack = editor->m_level->m_audioTrack;
+                settings.songID = editor->m_level->m_songID;
+                settings.levelLength = editor->m_level->m_levelLength;
+                
+                RevertManager::get().onSettingsUpdated(session.getLocalPlayerId(), settings);
+                auto packet = proto::serializeUpdateSettings(settings);
+                P2PManager::get().send(std::move(packet), ChannelType::Reliable);
+            }
         }
         s_levelSettingsCache.erase(this);
+        LevelSettingsLayer::onClose(sender);
     }
 #endif
 
     void keyBackClicked() {
-        LevelSettingsLayer::keyBackClicked();
-
         auto& handler = RemoteActionHandler::get();
-        if (handler.isProcessingRemote() || !handler.isInitialSyncCompleted()) {
-            s_levelSettingsCache.erase(this);
-            return;
-        }
-
         auto& session = SessionManager::get();
-        if (!session.isInSession()) {
-            s_levelSettingsCache.erase(this);
-            return;
-        }
-
-        auto editor = LevelEditorLayer::get();
-        if (editor && editor->m_levelSettings) {
-            syncColors();
-            ActionSerializer::LevelSettingsData settings;
-            settings.saveString = getLevelSettingsSaveString(editor);
-            settings.audioTrack = editor->m_level->m_audioTrack;
-            settings.songID = editor->m_level->m_songID;
-            settings.levelLength = editor->m_level->m_levelLength;
-            
-            RevertManager::get().onSettingsUpdated(session.getLocalPlayerId(), settings);
-            auto packet = proto::serializeUpdateSettings(settings);
-            P2PManager::get().send(std::move(packet), ChannelType::Reliable);
+        if (!handler.isProcessingRemote() && handler.isInitialSyncCompleted() && session.isInSession()) {
+            auto editor = LevelEditorLayer::get();
+            if (editor && editor->m_levelSettings) {
+                syncColors();
+                ActionSerializer::LevelSettingsData settings;
+                settings.saveString = getLevelSettingsSaveString(editor);
+                settings.audioTrack = editor->m_level->m_audioTrack;
+                settings.songID = editor->m_level->m_songID;
+                settings.levelLength = editor->m_level->m_levelLength;
+                
+                RevertManager::get().onSettingsUpdated(session.getLocalPlayerId(), settings);
+                auto packet = proto::serializeUpdateSettings(settings);
+                P2PManager::get().send(std::move(packet), ChannelType::Reliable);
+            }
         }
         s_levelSettingsCache.erase(this);
+        LevelSettingsLayer::keyBackClicked();
     }
 };
 

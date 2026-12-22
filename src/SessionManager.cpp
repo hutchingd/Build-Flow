@@ -638,13 +638,22 @@ namespace mpedit {
 
             auto callbacks = m_onError;
             bool wasInEditor = LevelEditorLayer::get() != nullptr;
+            // Next-host candidate: first joined remaining client (excluding host id 0), by list order.
+            int nextHostCandidateId = -1;
+            for (auto const& p : m_players) {
+                if (p.id > 0) { nextHostCandidateId = p.id; break; }
+            }
+            bool amNextHost = (role == Role::Client && m_localPlayerId >= 0 && m_localPlayerId == nextHostCandidateId);
+            RoomSettings savedSettings;
+            savedSettings.defaultViewOnly = m_defaultViewOnly;
+            auto savedRoomCode = m_lastRoomCode;
             leaveSession();
             for (auto& [id, cb] : callbacks) {
                 cb(err);
             }
 
             if (role == Role::Client) {
-                geode::queueInMainThread([err, isDedicated, wasInEditor]() {
+                geode::queueInMainThread([err, isDedicated, wasInEditor, amNextHost, savedSettings, savedRoomCode]() {
                     auto doExit = [isDedicated]() {
                         auto* editor = LevelEditorLayer::get();
                         auto* director = cocos2d::CCDirector::sharedDirector();
@@ -684,6 +693,14 @@ namespace mpedit {
                         }
                     };
 
+                    // Best-effort local save before disconnect exit.
+                    if (auto* editor = LevelEditorLayer::get()) {
+                        if (editor->m_level) {
+                            editor->m_level->m_levelString = editor->getLevelString();
+                            editor->m_level->m_levelType = GJLevelType::Editor;
+                        }
+                    }
+
                     std::string msg = err.empty() ? "The host has left the session." : err;
                     if (msg == "Host disconnected") msg = "The host has left the session.";
 
@@ -698,14 +715,31 @@ namespace mpedit {
                         if (scene->getChildByID("bf-host-left-popup"_spr)) return;
                     }
 
-                    geode::createQuickPopup(
-                        "Build Flow",
-                        msg,
-                        "OK", nullptr,
-                        [doExit](auto, bool) {
-                            doExit();
-                        }
-                    );
+                    if (amNextHost && LevelEditorLayer::get() && !isDedicated) {
+                        geode::createQuickPopup(
+                            "Build Flow",
+                            msg + "\n\n<cy>You are the next host candidate (first joined client).</c>",
+                            "Leave", "Rehost",
+                            [doExit, savedSettings](auto, bool btn2) {
+                                if (btn2) {
+                                    auto name = GJAccountManager::sharedState()->m_username.empty() ? "Player" : std::string(GJAccountManager::sharedState()->m_username);
+                                    SessionManager::get().hostSession(name, savedSettings);
+                                    geode::Notification::create("Rehosting session...", geode::NotificationIcon::Info)->show();
+                                } else {
+                                    doExit();
+                                }
+                            }
+                        );
+                    } else {
+                        geode::createQuickPopup(
+                            "Build Flow",
+                            msg,
+                            "OK", nullptr,
+                            [doExit](auto, bool) {
+                                doExit();
+                            }
+                        );
+                    }
                 });
             }
         });
@@ -729,6 +763,40 @@ namespace mpedit {
                     geode::Notification::create(leftPlayer.name + " has been disconnected from the server", geode::NotificationIcon::Warning)->show();
                 });
             }
+        });
+
+        net.on(proto::Opcode::KickPlayer, [this](int, proto::Reader&) {
+            SoundManager::get().playJoinLeave();
+            geode::queueInMainThread([this]() {
+                if (auto* scene = cocos2d::CCDirector::sharedDirector()->getRunningScene()) {
+                    if (scene->getChildByID("bf-kickban-popup"_spr)) return;
+                }
+                geode::createQuickPopup(
+                    "Build Flow",
+                    "You were <cr>kicked</c> by the host.",
+                    "Exit", nullptr,
+                    [this](auto, bool) {
+                        leaveSession();
+                    }
+                );
+            });
+        });
+
+        net.on(proto::Opcode::BanPlayer, [this](int, proto::Reader&) {
+            SoundManager::get().playJoinLeave();
+            geode::queueInMainThread([this]() {
+                if (auto* scene = cocos2d::CCDirector::sharedDirector()->getRunningScene()) {
+                    if (scene->getChildByID("bf-kickban-popup"_spr)) return;
+                }
+                geode::createQuickPopup(
+                    "Build Flow",
+                    "You were <cr>banned</c> by the host.",
+                    "Exit", nullptr,
+                    [this](auto, bool) {
+                        leaveSession();
+                    }
+                );
+            });
         });
 
         net.onStatus([this](std::string const& status) {
