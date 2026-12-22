@@ -129,7 +129,7 @@ namespace mpedit {
 
         using SessionStartedCb = std::function<void(std::string const& roomCode, int localPlayerId)>;
         using PeerConnectedCb  = std::function<void(int playerId, std::string const& name, int colorIndex, std::string const& iconStr)>;
-        using PeerDisconnectedCb = std::function<void(int playerId)>;
+        using PeerDisconnectedCb = std::function<void(int playerId, bool intentional)>;
         using ErrorCb = std::function<void(std::string const& error)>;
         using StatusCb = std::function<void(std::string const& status)>;
 
@@ -189,6 +189,7 @@ namespace mpedit {
             int remoteStunCount = 0;
             int remoteTurnCount = 0;
             int disconnectToken = 0;
+            bool intentionalLeave = false;
             std::chrono::steady_clock::time_point lastSeen = std::chrono::steady_clock::now();
         };
 

@@ -474,6 +474,21 @@ std::string P2PManager::getSignalingUrl() {
         uint8_t opcode = data[0];
 
         if (m_role == Role::Host && fromPlayerId != 0) {
+            if (opcode == static_cast<uint8_t>(proto::Opcode::PlayerLeft)) {
+                int leftId = fromPlayerId;
+                if (len > 1) {
+                    proto::Reader r(data + 1, len - 1);
+                    auto msg = proto::deserializePlayerLeft(r);
+                    if (!r.hasError() && msg.playerId == fromPlayerId) leftId = msg.playerId;
+                }
+                {
+                    std::lock_guard lock(m_peersMutex);
+                    auto it = m_peers.find(leftId);
+                    if (it != m_peers.end()) it->second.intentionalLeave = true;
+                }
+                onPeerDisconnected(leftId, false);
+                return;
+            }
             if (opcode == static_cast<uint8_t>(proto::Opcode::PlayerJoined)) {
                 if (m_lockdown) {
                     // Lockdown: block new joins.
@@ -586,10 +601,12 @@ std::string P2PManager::getSignalingUrl() {
         dispatchMessages();
 
         bool existed = false;
+        bool intentional = false;
         {
             std::lock_guard lock(m_peersMutex);
             auto it = m_peers.find(playerId);
             if (it != m_peers.end()) {
+                intentional = it->second.intentionalLeave;
                 if (it->second.pc) it->second.pc->close();
                 m_peers.erase(it);
                 existed = true;
@@ -598,10 +615,10 @@ std::string P2PManager::getSignalingUrl() {
 
         if (!existed) return;
 
-        log::info("P2PManager: Player {} disconnected (unexpected={})", playerId, unexpected);
+        log::info("P2PManager: Player {} disconnected (unexpected={}, intentional={})", playerId, unexpected, intentional);
 
         int attemptId = m_connectionAttemptId.load();
-        queueInMainThread([this, playerId, unexpected, attemptId]() {
+        queueInMainThread([this, playerId, unexpected, intentional, attemptId]() {
             if (m_connectionAttemptId.load() != attemptId) return;
             if (m_role == Role::Client && playerId == 0) {
                 auto callbacks = m_onError;
@@ -614,7 +631,7 @@ std::string P2PManager::getSignalingUrl() {
 
             auto disconnectCallbacks = m_onPeerDisconnected;
             for (auto& cb : disconnectCallbacks) {
-                cb(playerId);
+                cb(playerId, intentional);
             }
 
             if (m_role == Role::Host) {
@@ -1924,16 +1941,6 @@ std::string P2PManager::getSignalingUrl() {
             m_waitingTimerFlag->store(false);
         }
 
-        {
-            std::lock_guard lock(m_peersMutex);
-            for (auto& [id, peer] : m_peers) {
-                if (peer.reliable) peer.reliable->close();
-                if (peer.unreliable) peer.unreliable->close();
-                if (peer.pc) peer.pc->close();
-            }
-            m_peers.clear();
-        }
-
         Role role;
         std::string roomCode;
         int localPlayerId;
@@ -1946,6 +1953,28 @@ std::string P2PManager::getSignalingUrl() {
             localPlayerId = m_localPlayerId;
             hostToken = m_hostToken;
             playerToken = m_playerToken;
+            m_role = Role::None;
+            m_state.store(State::Disconnected);
+            m_roomCode.clear();
+        }
+
+        {
+            std::lock_guard lock(m_peersMutex);
+            if (role == Role::Client && localPlayerId >= 0) {
+                auto it = m_peers.find(0);
+                if (it != m_peers.end() && it->second.reliable && it->second.reliable->isOpen()) {
+                    try {
+                        auto msg = proto::serializePlayerLeft(localPlayerId);
+                        it->second.reliable->send(reinterpret_cast<std::byte const*>(msg.data()), msg.size());
+                    } catch (...) {}
+                }
+            }
+            for (auto& [id, peer] : m_peers) {
+                if (peer.reliable) peer.reliable->close();
+                if (peer.unreliable) peer.unreliable->close();
+                if (peer.pc) peer.pc->close();
+            }
+            m_peers.clear();
         }
 
         if (role == Role::Host && !roomCode.empty()) {

@@ -744,7 +744,7 @@ namespace mpedit {
             }
         });
 
-        net.onPeerDisconnected([this](int playerId) {
+        net.onPeerDisconnected([this](int playerId, bool intentional) {
             PlayerInfo leftPlayer;
             for (auto it = m_players.begin(); it != m_players.end(); ++it) {
                 if (it->id == playerId) {
@@ -759,8 +759,15 @@ namespace mpedit {
                 auto callbacks = m_onPlayerLeft;
                 for (auto& [id, cb] : callbacks) cb(leftPlayer);
 
-                geode::queueInMainThread([leftPlayer] {
-                    geode::Notification::create(leftPlayer.name + " has been disconnected from the server", geode::NotificationIcon::Warning)->show();
+                geode::queueInMainThread([leftPlayer, intentional] {
+                    auto text = intentional
+                        ? (leftPlayer.name + " has left the room")
+                        : (leftPlayer.name + " has been disconnected from the server");
+                    if (intentional) {
+                        geode::Notification::create(text, cocos2d::CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png"))->show();
+                    } else {
+                        geode::Notification::create(text, geode::NotificationIcon::Warning)->show();
+                    }
                 });
             }
         });
