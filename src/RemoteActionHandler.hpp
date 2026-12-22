@@ -150,6 +150,7 @@ namespace mpedit {
             std::vector<std::string> uuids;
             ActionSerializer::LevelSettingsData settings;
             std::vector<ActionSerializer::LockData> locks;
+            bool replaceExisting = false;
         };
         std::optional<PendingSync> m_pendingSync;
         std::vector<std::string> m_expectedUuids;

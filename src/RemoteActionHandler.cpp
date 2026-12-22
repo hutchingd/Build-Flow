@@ -209,6 +209,11 @@ namespace mpedit {
     }
 
     bool RemoteActionHandler::shouldBufferLiveAction() const {
+        if (auto* editor = getEditorLayer()) {
+            if (editor->m_playbackMode != PlaybackMode::Not) {
+                return true;
+            }
+        }
         if (SessionManager::get().getRole() != SessionManager::Role::Client) {
             return false;
         }
@@ -299,12 +304,13 @@ namespace mpedit {
 
     void RemoteActionHandler::flushQueuedActions() {
         if (m_queuedActions.empty()) return;
-        if (!getEditorLayer()) return;
+        auto* editor = getEditorLayer();
+        if (!editor || editor->m_playbackMode != PlaybackMode::Not) return;
 
         auto actions = std::move(m_queuedActions);
         m_queuedActions.clear();
 
-        log::info("RemoteActionHandler: Replaying {} buffered live action(s) after initial sync", actions.size());
+        log::info("RemoteActionHandler: Replaying {} buffered live action(s)", actions.size());
         for (auto const& action : actions) {
             dispatchLiveAction(action.opcode, action.playerId, action.payload.data(), action.payload.size());
         }
@@ -648,6 +654,7 @@ namespace mpedit {
 
     void RemoteActionHandler::clearHandlers() {
         MusicDownloadManager::sharedState()->removeMusicDownloadDelegate(this);
+        flushDeferredDeletions();
         clearMappings();
         m_expectedUuids.clear();
         m_expectedObjects.clear();
@@ -732,7 +739,7 @@ namespace mpedit {
         log::info("RemoteActionHandler: Applying pending sync (objectsStringLen={}, uuids={}, settingsLen={}, locks={})",
             sync.objectsString.size(), sync.uuids.size(), sync.settings.saveString.size(), sync.locks.size());
         LevelEditorLayer* override = m_editorForInit;
-        handleRemoteSyncLevel(sync.playerId, sync.objectsString, sync.uuids, sync.settings, sync.locks, true);
+        handleRemoteSyncLevel(sync.playerId, sync.objectsString, sync.uuids, sync.settings, sync.locks, !sync.replaceExisting);
         m_editorForInit = nullptr;
         (void)override;
     }
@@ -923,6 +930,7 @@ namespace mpedit {
                     auto orangeUuid = getUUIDForObject(tpPortal->m_orangePortal);
                     auto* orange = tpPortal->m_orangePortal;
                     tpPortal->m_orangePortal = nullptr;
+                    pruneObjectFromHistory(editor, orange);
                     if (editor->m_playbackMode != PlaybackMode::Not) {
                         orange->retain();
                         m_deferredDeletionObjects.push_back(orange);
@@ -1164,6 +1172,7 @@ namespace mpedit {
                     
                     auto* orange = tpPortal->m_orangePortal;
                     tpPortal->m_orangePortal = nullptr;
+                    pruneObjectFromHistory(editor, orange);
                     if (editor->m_playbackMode != PlaybackMode::Not) {
                         orange->retain();
                         m_deferredDeletionObjects.push_back(orange);
@@ -1428,7 +1437,14 @@ namespace mpedit {
         if (!editor->m_editorUI || !editor->m_objectLayer) {
             log::warn("RemoteActionHandler: Editor found but not fully initialized (editorUI={} objectLayer={}) — deferring as pending sync",
                 static_cast<void*>(editor->m_editorUI), static_cast<void*>(editor->m_objectLayer));
-            m_pendingSync = PendingSync { playerId, objectsString, uuids, settings, locks };
+            m_pendingSync = PendingSync { playerId, objectsString, uuids, settings, locks, false };
+            return;
+        }
+
+        if (editor->m_playbackMode != PlaybackMode::Not) {
+            log::warn("RemoteActionHandler: Editor is playtesting (playbackMode={}) — deferring sync until playtest stops",
+                static_cast<int>(editor->m_playbackMode));
+            m_pendingSync = PendingSync { playerId, objectsString, uuids, settings, locks, true };
             return;
         }
 

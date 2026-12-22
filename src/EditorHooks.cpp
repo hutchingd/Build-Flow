@@ -850,7 +850,9 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         CrashBackupManager::get().clearSessionActive();
 
         LevelEditorLayer::onExit();
-        
+
+        RemoteActionHandler::get().flushDeferredDeletions();
+
         auto& session = SessionManager::get();
         if (session.isInSession()) {
             session.leaveSession();
@@ -1262,11 +1264,12 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
 
         auto& handler = RemoteActionHandler::get();
         bool isPlaytesting = this->m_playbackMode != PlaybackMode::Not;
+        bool wasPlaytesting = m_fields->m_wasPlaytesting;
         
-        if (isPlaytesting && !m_fields->m_wasPlaytesting) {
+        if (isPlaytesting && !wasPlaytesting) {
             MessageBatcher::get().flush();
             handler.flushPendingPlacements();
-        } else if (!isPlaytesting && m_fields->m_wasPlaytesting) {
+        } else if (!isPlaytesting && wasPlaytesting) {
             // Defer to avoid mutating editor objects during playtest stop transition.
             geode::queueInMainThread([]() {
                 auto* editor = LevelEditorLayer::get();
@@ -1277,12 +1280,15 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         m_fields->m_wasPlaytesting = isPlaytesting;
 
         P2PManager::get().dispatchMessages();
-        if (handler.isInitialSyncCompleted()) {
-            handler.flushQueuedActions();
-        }
         VoiceChatManager::get().update(dt);
 
-        if (!isPlaytesting) {
+        if (!isPlaytesting && !wasPlaytesting) {
+            if (handler.hasPendingSync()) {
+                handler.applyPendingSync();
+            }
+            if (handler.isInitialSyncCompleted() || session.getRole() == SessionManager::Role::Host) {
+                handler.flushQueuedActions();
+            }
             handler.updateLocks(dt);
             MessageBatcher::get().update(dt);
             handler.flushPendingPlacements();

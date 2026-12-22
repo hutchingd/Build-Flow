@@ -1,3 +1,8 @@
+# 1.0.62
+- Fixed playtest stop crash (`LevelEditorLayer::quickUpdateAllPositions`) by buffering live remote actions and deferring full level syncs until after playtest ends.
+- Pruned paired orange teleport portals from undo/redo history on remote delete/update.
+- Flushed deferred deletion objects on editor exit and handler teardown to avoid leaking or releasing stale objects across sessions.
+
 # 1.0.61
 - Added voice proximity (players farther away sound quieter/silent based on editor distance).
 - Added per-player voice mute button in player list (host or client can mute a specific player locally).
