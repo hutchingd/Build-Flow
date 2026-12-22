@@ -806,6 +806,21 @@ namespace mpedit {
             });
         });
 
+        net.on(proto::Opcode::Error, [this](int, proto::Reader& reader) {
+            auto msg = proto::deserializeError(reader);
+            if (reader.hasError() || msg.message.empty()) return;
+            geode::queueInMainThread([this, text = msg.message]() {
+                geode::createQuickPopup(
+                    "Build Flow",
+                    text.c_str(),
+                    "OK", nullptr,
+                    [this](auto, bool) {
+                        leaveSession();
+                    }
+                );
+            });
+        });
+
         net.onStatus([this](std::string const& status) {
             auto callbacks = m_onStatus;
             for (auto& [id, cb] : callbacks) {

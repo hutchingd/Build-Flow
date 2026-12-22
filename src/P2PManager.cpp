@@ -492,7 +492,9 @@ std::string P2PManager::getSignalingUrl() {
             if (opcode == static_cast<uint8_t>(proto::Opcode::PlayerJoined)) {
                 if (m_lockdown) {
                     // Lockdown: block new joins.
-                    scheduleDisconnectCheck(fromPlayerId, 100);
+                    auto err = proto::serializeError("This room has been locked down by the host for security reasons.");
+                    sendTo(fromPlayerId, err, ChannelType::Reliable);
+                    scheduleDisconnectCheck(fromPlayerId, 300);
                     return;
                 }
                 if (len > 1) {
