@@ -79,6 +79,7 @@ namespace mpedit {
             bool hasPassword;
             std::string version;
             std::string serverUrl;
+            int objectCount = 0;
         };
 
         using FetchRoomsCb = std::function<void(std::vector<RoomInfo> const&)>;
@@ -142,6 +143,7 @@ namespace mpedit {
 
         size_t getReliableBufferedAmount(int playerId);
         std::string getConnectionType(int playerId);
+        int getSecondsSinceLastMessage(int playerId);
 
     private:
         P2PManager();
@@ -185,6 +187,7 @@ namespace mpedit {
             int remoteStunCount = 0;
             int remoteTurnCount = 0;
             int disconnectToken = 0;
+            std::chrono::steady_clock::time_point lastSeen = std::chrono::steady_clock::now();
         };
 
         rtc::Configuration makeRtcConfig();

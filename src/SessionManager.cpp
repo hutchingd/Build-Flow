@@ -17,9 +17,60 @@
 #include <Geode/binding/GJSearchObject.hpp>
 #include <sstream>
 
+#if defined(GEODE_IS_WINDOWS)
+    #include <windows.h>
+#elif defined(GEODE_IS_MACOS) || defined(GEODE_IS_IOS)
+    #include <sys/types.h>
+    #include <sys/sysctl.h>
+    #include <mach/mach.h>
+#else
+    #include <sys/sysinfo.h>
+#endif
+
 using namespace geode::prelude;
 
 namespace mpedit {
+
+    static std::string getLocalPlatformName() {
+#if defined(GEODE_IS_ANDROID)
+        return "Android";
+#elif defined(GEODE_IS_WINDOWS)
+        return "Windows";
+#elif defined(GEODE_IS_MACOS)
+        return "macOS";
+#elif defined(GEODE_IS_IOS)
+        return "iOS";
+#else
+        return "Unknown";
+#endif
+    }
+
+    static uint32_t getAvailableRamMB() {
+#if defined(GEODE_IS_WINDOWS)
+        MEMORYSTATUSEX st{};
+        st.dwLength = sizeof(st);
+        if (GlobalMemoryStatusEx(&st)) {
+            return static_cast<uint32_t>(st.ullAvailPhys / (1024ull * 1024ull));
+        }
+        return 0;
+#elif defined(GEODE_IS_MACOS) || defined(GEODE_IS_IOS)
+        // Best-effort: available physical memory approximation.
+        mach_msg_type_number_t count = HOST_VM_INFO_COUNT;
+        vm_statistics64_data_t vmstat{};
+        if (host_statistics64(mach_host_self(), HOST_VM_INFO, reinterpret_cast<host_info64_t>(&vmstat), &count) == KERN_SUCCESS) {
+            uint64_t freeBytes = static_cast<uint64_t>(vmstat.free_count + vmstat.inactive_count) * static_cast<uint64_t>(getpagesize());
+            return static_cast<uint32_t>(freeBytes / (1024ull * 1024ull));
+        }
+        return 0;
+#else
+        struct sysinfo si{};
+        if (sysinfo(&si) == 0) {
+            uint64_t avail = static_cast<uint64_t>(si.freeram) * static_cast<uint64_t>(si.mem_unit);
+            return static_cast<uint32_t>(avail / (1024ull * 1024ull));
+        }
+        return 0;
+#endif
+    }
 
     PlayerAppearance parsePlayerAppearance(std::string const& iconStr) {
         PlayerAppearance app;
@@ -282,6 +333,24 @@ namespace mpedit {
         }
     }
 
+    void SessionManager::setPlayerPlatform(int id, std::string const& platform) {
+        for (auto& p : m_players) {
+            if (p.id == id) {
+                p.platform = platform;
+                return;
+            }
+        }
+    }
+
+    void SessionManager::setPlayerRamMB(int id, uint32_t ramMB) {
+        for (auto& p : m_players) {
+            if (p.id == id) {
+                p.ramMB = ramMB;
+                return;
+            }
+        }
+    }
+
     std::vector<PlayerInfo> const& SessionManager::getPlayers() const {
         return m_players;
     }
@@ -420,6 +489,8 @@ namespace mpedit {
             self.name = m_localPlayerName;
             self.colorIndex = getLocalSavedCursorColor();
             self.iconStr = buildLocalIconStr();
+            self.platform = getLocalPlatformName();
+            self.ramMB = getAvailableRamMB();
             m_players.push_back(self);
 
             SoundManager::get().preload();
@@ -526,9 +597,8 @@ namespace mpedit {
                 for (auto& [id, cb] : callbacks) cb(leftPlayer);
 
                 SoundManager::get().playJoinLeave();
-                SoundManager::get().playJoinLeave();
                 geode::queueInMainThread([leftPlayer] {
-                    geode::Notification::create(leftPlayer.name + " left", cocos2d::CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png"))->show();
+                    geode::Notification::create(leftPlayer.name + " has left the room", cocos2d::CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png"))->show();
                 });
             }
         });
@@ -567,13 +637,14 @@ namespace mpedit {
             }
 
             auto callbacks = m_onError;
+            bool wasInEditor = LevelEditorLayer::get() != nullptr;
             leaveSession();
             for (auto& [id, cb] : callbacks) {
                 cb(err);
             }
 
             if (role == Role::Client) {
-                geode::queueInMainThread([err, isDedicated]() {
+                geode::queueInMainThread([err, isDedicated, wasInEditor]() {
                     auto doExit = [isDedicated]() {
                         auto* editor = LevelEditorLayer::get();
                         auto* director = cocos2d::CCDirector::sharedDirector();
@@ -611,11 +682,16 @@ namespace mpedit {
                             director->popScene();
                             return;
                         }
-
-                        // Not in editor: just go back to creator/my levels.
-                        auto* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
-                        director->replaceScene(cocos2d::CCTransitionFade::create(0.5f, scene));
                     };
+
+                    std::string msg = err.empty() ? "The host has left the session." : err;
+                    if (msg == "Host disconnected") msg = "The host has left the session.";
+
+                    // Join/setup failures from menu should not force scene changes or fake "host left" UX.
+                    if (!wasInEditor && !LevelEditorLayer::get()) {
+                        geode::Notification::create(msg, geode::NotificationIcon::Error)->show();
+                        return;
+                    }
 
                     // Prevent duplicate popups/exits.
                     if (auto* scene = cocos2d::CCDirector::sharedDirector()->getRunningScene()) {
@@ -624,7 +700,7 @@ namespace mpedit {
 
                     geode::createQuickPopup(
                         "Build Flow",
-                        "The host has left the session.",
+                        msg,
                         "OK", nullptr,
                         [doExit](auto, bool) {
                             doExit();
@@ -650,7 +726,7 @@ namespace mpedit {
                 for (auto& [id, cb] : callbacks) cb(leftPlayer);
 
                 geode::queueInMainThread([leftPlayer] {
-                    geode::Notification::create(leftPlayer.name + " left", cocos2d::CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png"))->show();
+                    geode::Notification::create(leftPlayer.name + " has been disconnected from the server", geode::NotificationIcon::Warning)->show();
                 });
             }
         });
@@ -687,8 +763,10 @@ namespace mpedit {
 
             auto myConnType = P2PManager::get().getConnectionType(0);
             this->setPlayerConnectionType(this->m_localPlayerId, myConnType);
+            this->setPlayerPlatform(this->m_localPlayerId, getLocalPlatformName());
+            this->setPlayerRamMB(this->m_localPlayerId, getAvailableRamMB());
             
-            P2PManager::get().send(proto::serializePingUpdate(static_cast<uint32_t>(rtt), myConnType), ChannelType::Unreliable);
+            P2PManager::get().send(proto::serializePingUpdate(static_cast<uint32_t>(rtt), myConnType, getLocalPlatformName(), getAvailableRamMB()), ChannelType::Unreliable);
         });
 
         net.on(proto::Opcode::PingUpdate, [this](int playerId, proto::Reader& reader) {
@@ -696,6 +774,12 @@ namespace mpedit {
             this->setPlayerPing(playerId, static_cast<int>(pingData.ping));
             if (!pingData.connectionType.empty()) {
                 this->setPlayerConnectionType(playerId, pingData.connectionType);
+            }
+            if (!pingData.platform.empty()) {
+                this->setPlayerPlatform(playerId, pingData.platform);
+            }
+            if (pingData.ramMB > 0) {
+                this->setPlayerRamMB(playerId, pingData.ramMB);
             }
         });
 
@@ -725,8 +809,10 @@ namespace mpedit {
                     break;
                 }
             }
+            self.platform = getLocalPlatformName();
+            self.ramMB = getAvailableRamMB();
             m_players.clear();
-        m_chatHistory.clear();
+            m_chatHistory.clear();
             m_players.push_back(self);
 
             for (auto const& p : msg.players) {

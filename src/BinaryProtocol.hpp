@@ -424,9 +424,11 @@ namespace mpedit::proto {
     struct PingUpdateData {
         uint32_t ping = 0;
         std::string connectionType;
+        std::string platform;
+        uint32_t ramMB = 0;
     };
 
-    std::vector<uint8_t> serializePingUpdate(uint32_t ping, std::string const& connectionType = "");
+    std::vector<uint8_t> serializePingUpdate(uint32_t ping, std::string const& connectionType = "", std::string const& platform = "", uint32_t ramMB = 0);
     PingUpdateData deserializePingUpdate(Reader& r);
 
 }

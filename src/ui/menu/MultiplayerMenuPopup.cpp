@@ -1290,55 +1290,77 @@ namespace mpedit {
         bool m_isDisconnected = false;
         
         bool init(PlayerInfo const& p, bool isDisconnected = false) {
-            if (!BasePopup::init(240.f, 290.f)) return false;
             m_player = p;
             m_isDisconnected = isDisconnected;
-            this->setTitle(m_isDisconnected ? "Player (Left)" : "Player Controls");
-            
-            auto layoutNode = CCMenu::create();
-            layoutNode->setContentSize({200.f, 220.f});
-            layoutNode->setPosition(this->center() + cocos2d::CCPoint{0.f, -10.f});
-            layoutNode->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
-            m_mainLayer->addChild(layoutNode);
 
             bool isHost = SessionManager::get().getRole() == SessionManager::Role::Host;
             bool isSelf = m_player.id == SessionManager::get().getLocalPlayerId();
 
-            // Local-only voice mute (available to both host and client)
-            if (!isSelf && !m_isDisconnected) {
-                bool muted = VoiceChatManager::get().isPlayerMuted(m_player.id);
-                auto muteSprite = ButtonSprite::create(muted ? "Unmute Voice" : "Mute Voice", "goldFont.fnt", muted ? "GJ_button_01.png" : "GJ_button_06.png", 0.6f);
-                auto muteBtn = CCMenuItemSpriteExtra::create(muteSprite, this, menu_selector(PlayerControlsPopup::onToggleVoiceMute));
-                layoutNode->addChild(muteBtn);
-            }
-            
-            if (isHost && !m_isDisconnected) {
-                auto viewSprite = ButtonSprite::create(m_player.isViewOnly ? "Remove View-Only" : "Make View-Only", "goldFont.fnt", "GJ_button_01.png", 0.6f);
-                auto viewBtn = CCMenuItemSpriteExtra::create(viewSprite, this, menu_selector(PlayerControlsPopup::onToggleViewOnly));
-                layoutNode->addChild(viewBtn);
+            int buttonCount = 0;
+            if (!isSelf && !m_isDisconnected) buttonCount += 1; // voice mute
+            if (isHost && !isSelf && !m_isDisconnected) buttonCount += 3; // view-only, freeze, kick
+            if (isHost && !isSelf) buttonCount += 2; // ban, revert
 
-                auto freezeSprite = ButtonSprite::create(m_player.isFrozen ? "Unfreeze" : "Freeze", "goldFont.fnt", m_player.isFrozen ? "GJ_button_01.png" : "GJ_button_06.png", 0.6f);
-                auto freezeBtn = CCMenuItemSpriteExtra::create(freezeSprite, this, menu_selector(PlayerControlsPopup::onToggleFreeze));
-                layoutNode->addChild(freezeBtn);
+            float popupW = 260.f;
+            float infoH = 95.f;
+            float buttonsH = buttonCount > 0 ? (buttonCount * 28.f + 20.f) : 0.f;
+            float popupH = 60.f + infoH + buttonsH + (buttonCount > 0 ? 20.f : 10.f);
+            if (popupH < 170.f) popupH = 170.f;
+
+            if (!BasePopup::init(popupW, popupH)) return false;
+            this->setTitle(m_isDisconnected ? "Player (Left)" : "Player Controls");
+
+            float infoY = m_size.height - 52.f;
+            auto nameLabel = CCLabelBMFont::create(m_player.name.c_str(), "bigFont.fnt");
+            nameLabel->setScale(0.45f);
+            nameLabel->setPosition({m_size.width / 2.f, infoY});
+            m_mainLayer->addChild(nameLabel);
+
+            // Profile details intentionally minimal (no ping/platform/RAM shown).
+
+            if (buttonCount > 0) {
+                auto layoutNode = CCMenu::create();
+                layoutNode->setContentSize({220.f, buttonsH});
+                layoutNode->setPosition(this->center() + cocos2d::CCPoint{0.f, -42.f});
+                layoutNode->setLayout(ColumnLayout::create()->setGap(8.f)->setAxisReverse(true));
+                m_mainLayer->addChild(layoutNode);
+
+                // Local-only voice mute (available to both host and client)
+                if (!isSelf && !m_isDisconnected) {
+                    bool muted = VoiceChatManager::get().isPlayerMuted(m_player.id);
+                    auto muteSprite = ButtonSprite::create(muted ? "Unmute Voice" : "Mute Voice", "goldFont.fnt", muted ? "GJ_button_01.png" : "GJ_button_06.png", 0.6f);
+                    auto muteBtn = CCMenuItemSpriteExtra::create(muteSprite, this, menu_selector(PlayerControlsPopup::onToggleVoiceMute));
+                    layoutNode->addChild(muteBtn);
+                }
                 
-                auto kickSprite = ButtonSprite::create("Kick", "goldFont.fnt", "GJ_button_06.png", 0.6f);
-                auto kickBtn = CCMenuItemSpriteExtra::create(kickSprite, this, menu_selector(PlayerControlsPopup::onKick));
-                layoutNode->addChild(kickBtn);
-            }
-            
-            if (isHost) {
-                auto banSprite = ButtonSprite::create("Ban", "goldFont.fnt", "GJ_button_06.png", 0.6f);
-                auto banBtn = CCMenuItemSpriteExtra::create(banSprite, this, menu_selector(PlayerControlsPopup::onBan));
-                layoutNode->addChild(banBtn);
-            }
+                if (isHost && !isSelf && !m_isDisconnected) {
+                    auto viewSprite = ButtonSprite::create(m_player.isViewOnly ? "Remove View-Only" : "Make View-Only", "goldFont.fnt", "GJ_button_01.png", 0.6f);
+                    auto viewBtn = CCMenuItemSpriteExtra::create(viewSprite, this, menu_selector(PlayerControlsPopup::onToggleViewOnly));
+                    layoutNode->addChild(viewBtn);
 
-            if (isHost) {
-                auto revertSprite = ButtonSprite::create("Revert Changes", "goldFont.fnt", "GJ_button_06.png", 0.6f);
-                auto revertBtn = CCMenuItemSpriteExtra::create(revertSprite, this, menu_selector(PlayerControlsPopup::onRevert));
-                layoutNode->addChild(revertBtn);
+                    auto freezeSprite = ButtonSprite::create(m_player.isFrozen ? "Unfreeze" : "Freeze", "goldFont.fnt", m_player.isFrozen ? "GJ_button_01.png" : "GJ_button_06.png", 0.6f);
+                    auto freezeBtn = CCMenuItemSpriteExtra::create(freezeSprite, this, menu_selector(PlayerControlsPopup::onToggleFreeze));
+                    layoutNode->addChild(freezeBtn);
+                    
+                    auto kickSprite = ButtonSprite::create("Kick", "goldFont.fnt", "GJ_button_06.png", 0.6f);
+                    auto kickBtn = CCMenuItemSpriteExtra::create(kickSprite, this, menu_selector(PlayerControlsPopup::onKick));
+                    layoutNode->addChild(kickBtn);
+                }
+                
+                if (isHost && !isSelf) {
+                    auto banSprite = ButtonSprite::create("Ban", "goldFont.fnt", "GJ_button_06.png", 0.6f);
+                    auto banBtn = CCMenuItemSpriteExtra::create(banSprite, this, menu_selector(PlayerControlsPopup::onBan));
+                    layoutNode->addChild(banBtn);
+                }
+
+                if (isHost && !isSelf) {
+                    auto revertSprite = ButtonSprite::create("Revert Changes", "goldFont.fnt", "GJ_button_06.png", 0.6f);
+                    auto revertBtn = CCMenuItemSpriteExtra::create(revertSprite, this, menu_selector(PlayerControlsPopup::onRevert));
+                    layoutNode->addChild(revertBtn);
+                }
+                
+                layoutNode->updateLayout();
             }
-            
-            layoutNode->updateLayout();
             
             return true;
         }
@@ -1698,6 +1720,31 @@ namespace mpedit {
                 this->addChild(mutedLabel);
                 nextLabelX += mutedLabel->getScaledContentSize().width + 10.f;
             }
+
+            auto addPlatformLabel = [&](std::string const& text, cocos2d::ccColor3B color) {
+                auto p = CCLabelBMFont::create(fmt::format("[{}]", text).c_str(), "chatFont.fnt");
+                p->setAnchorPoint({0, 0.5f});
+                p->setScale(0.35f);
+                p->setColor(color);
+                p->setPosition({nextLabelX, 15.f});
+                this->addChild(p);
+                nextLabelX += p->getScaledContentSize().width + 10.f;
+            };
+
+            if (info.platform == "Android" || info.platform == "Windows") {
+                std::string iconName = (info.platform == "Android") ? "android-icon.png" : "windows-icon.png";
+                auto iconPath = (geode::Mod::get()->getResourcesDir() / iconName).string();
+                if (auto platformIcon = CCSprite::create(iconPath.c_str())) {
+                    platformIcon->setScale(0.06f);
+                    platformIcon->setPosition({nextLabelX + 6.f, 15.f});
+                    this->addChild(platformIcon);
+                    nextLabelX += 18.f;
+                } else {
+                    addPlatformLabel(info.platform, info.platform == "Android" ? cocos2d::ccColor3B{140, 255, 140} : cocos2d::ccColor3B{180, 220, 255});
+                }
+            } else if (!info.platform.empty()) {
+                addPlatformLabel(info.platform, {180, 220, 255});
+            }
             
             auto pingLabel = CCLabelBMFont::create("", "chatFont.fnt");
             pingLabel->setID("ping-label");
@@ -1706,11 +1753,25 @@ namespace mpedit {
             pingLabel->setPosition({nextLabelX, 15.f});
             this->addChild(pingLabel);
 
-            if (info.id != SessionManager::get().getLocalPlayerId()) {
+            bool isHostPlayer = (info.id == 0);
+            bool isSelf = (info.id == SessionManager::get().getLocalPlayerId());
+            if (isHostPlayer) {
+                // Host: show [HOST] and ping/realtime ms (0ms for self-host).
+                int shownPing = isSelf ? 0 : info.ping;
+                pingLabel->setString(fmt::format("[HOST] {}ms", shownPing).c_str());
+                if (shownPing < 100) pingLabel->setColor({100, 255, 100});
+                else if (shownPing < 200) pingLabel->setColor({255, 255, 100});
+                else pingLabel->setColor({255, 100, 100});
+                nextLabelX += pingLabel->getScaledContentSize().width + 8.f;
+            } else if (!isSelf) {
                 pingLabel->setString(fmt::format("{} ms", info.ping).c_str());
                 if (info.ping < 100) pingLabel->setColor({100, 255, 100});
                 else if (info.ping < 200) pingLabel->setColor({255, 255, 100});
                 else pingLabel->setColor({255, 100, 100});
+                nextLabelX += pingLabel->getScaledContentSize().width + 8.f;
+            } else {
+                pingLabel->setString("0 ms");
+                pingLabel->setColor({100, 255, 100});
                 nextLabelX += pingLabel->getScaledContentSize().width + 8.f;
             }
 
@@ -2391,6 +2452,26 @@ namespace mpedit {
 
         for (auto& p : players) {
             auto cell = ActivePlayerCell::create(p, m_scrollLayer->getContentSize().width, getPlayerEffectiveColor(p.colorIndex, p.iconStr));
+            cell->setContentSize({m_scrollLayer->getContentSize().width, 30.f});
+
+            auto menu = CCMenu::create();
+            menu->setPosition({0.f, 0.f});
+            menu->setContentSize(cell->getContentSize());
+
+            auto hitSpr = cocos2d::extension::CCScale9Sprite::create("square02b_001.png");
+            hitSpr->setContentSize(cell->getContentSize());
+            hitSpr->setOpacity(0);
+
+            PlayerInfo captured = p;
+            auto hit = CCMenuItemExt::createSpriteExtra(hitSpr, [captured](auto) {
+                if (auto popup = PlayerControlsPopup::create(captured, false)) {
+                    popup->show();
+                }
+            });
+            hit->setPosition(cell->getContentSize() / 2);
+            menu->addChild(hit);
+            cell->addChild(menu, 10);
+
             m_scrollLayer->m_contentLayer->addChild(cell);
         }
 
@@ -2609,25 +2690,69 @@ namespace mpedit {
             }
         };
 
-        auto localVer = geode::Mod::get()->getVersion().toVString();
-        auto hostVer = room.version;
-        bool versionsDiffer = !hostVer.empty() && hostVer != "Unknown" && hostVer != localVer;
-        if (versionsDiffer) {
+        auto continueWithVersionCheck = [this, room, doJoin]() {
+            auto localVer = geode::Mod::get()->getVersion().toVString();
+            auto hostVer = room.version;
+            bool versionsDiffer = !hostVer.empty() && hostVer != "Unknown" && hostVer != localVer;
+            if (versionsDiffer) {
+                geode::Notification::create(
+                    fmt::format("Version differs (you: {}, host: {}). Joining anyway...", localVer, hostVer),
+                    geode::NotificationIcon::Warning,
+                    2.5f
+                )->show();
+            }
+            doJoin();
+        };
+
+        auto continueAfterObjectWarning = [this, room, continueWithVersionCheck]() {
+            if (room.objectCount >= 15000) {
+                geode::createQuickPopup(
+                    "High Object Count",
+                    fmt::format(
+                        "This room has <cy>{}</c> objects.\n\nHigh object levels may cause lag, high RAM usage, or slow loading on some devices.\n\nDo you want to continue joining?",
+                        room.objectCount
+                    ),
+                    "Cancel", "Join Anyway",
+                    [continueWithVersionCheck](auto, bool btn2) {
+                        if (btn2) continueWithVersionCheck();
+                    }
+                );
+                return;
+            }
+            continueWithVersionCheck();
+        };
+
+        // Warn if known conflicting mods are enabled (Eclipse/GDH).
+        std::vector<geode::Mod*> conflicts;
+        for (auto const* id : {"eclipse.eclipse-menu", "tobyadd.gdh"}) {
+            if (auto mod = geode::Loader::get()->getLoadedMod(id)) {
+                if (mod->shouldLoad()) conflicts.push_back(mod);
+            }
+        }
+        if (!conflicts.empty()) {
+            std::string names;
+            for (auto* m : conflicts) {
+                if (!names.empty()) names += ", ";
+                names += m->getName();
+            }
+            auto first = conflicts.front();
             geode::createQuickPopup(
-                "Different Version",
-                fmt::format(
-                    "The version is different between the host and you.\n\nYour version: <cg>{}</c>\nHost version: <cy>{}</c>\n\nDo you still want to join?",
-                    localVer, hostVer
-                ),
-                "No", "Proceed",
-                [doJoin](auto, bool btn2) {
-                    if (btn2) doJoin();
+                "Conflicting Mod Detected",
+                fmt::format("<cy>{}</c> is enabled and may cause crashes with Build Flow.\n\nTap <cg>Continue</c> to join anyway, or <cy>Manage Mod</c> to open it and disable.", names),
+                "Continue",
+                "Manage Mod",
+                [continueAfterObjectWarning, first](auto, bool btn2) {
+                    if (btn2) {
+                        geode::openInfoPopup(first);
+                    } else {
+                        continueAfterObjectWarning();
+                    }
                 }
             );
             return;
         }
 
-        doJoin();
+        continueAfterObjectWarning();
     }
 
     void MultiplayerMenuPopup::promptPassword(P2PManager::RoomInfo const& room) {
@@ -2688,7 +2813,7 @@ namespace mpedit {
         "Loading friends...",
         "Trying to connect to the host's toaster...",
         "Sending out carrier pigeons...",
-        "Downloading more RAM...",
+        "Connecting... please wait...",
         "Toppling the firewall...",
         "Placing crash triggers...",
         "Adding 100,000 glow objects...",

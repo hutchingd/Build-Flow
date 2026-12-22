@@ -12,6 +12,7 @@ namespace mpedit {
         size_t m_cachedPlayerCount = 0;
         std::string m_cachedRoomCode;
         std::string m_cachedError;
+        int m_cachedPresenceSec = -999;
         bool m_cachedInSession = false;
 
         bool init() override;

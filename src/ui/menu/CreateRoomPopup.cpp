@@ -138,20 +138,53 @@ namespace mpedit {
         settings.password = m_passInput->getString();
         settings.isPrivate = m_privateToggle->isToggled();
         settings.defaultViewOnly = m_viewOnlyToggle->isToggled();
-        
-        SessionManager::get().hostSession(GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, settings);
-        
-        auto parent = m_parentPopup;
-        this->onClose(nullptr);
-        if (parent) {
-            parent->onConnecting();
-        } else {
-            geode::queueInMainThread([]() {
-                auto popup = MultiplayerMenuPopup::create();
-                popup->show();
-                popup->onConnecting();
-            });
+
+        auto doHost = [this, settings]() {
+            SessionManager::get().hostSession(GJAccountManager::sharedState()->m_username.empty() ? "Player" : GJAccountManager::sharedState()->m_username, settings);
+            
+            auto parent = m_parentPopup;
+            this->onClose(nullptr);
+            if (parent) {
+                parent->onConnecting();
+            } else {
+                geode::queueInMainThread([]() {
+                    auto popup = MultiplayerMenuPopup::create();
+                    popup->show();
+                    popup->onConnecting();
+                });
+            }
+        };
+
+        std::vector<geode::Mod*> conflicts;
+        for (auto const* id : {"eclipse.eclipse-menu", "tobyadd.gdh"}) {
+            if (auto mod = geode::Loader::get()->getLoadedMod(id)) {
+                if (mod->shouldLoad()) conflicts.push_back(mod);
+            }
         }
+        if (!conflicts.empty()) {
+            std::string names;
+            for (auto* m : conflicts) {
+                if (!names.empty()) names += ", ";
+                names += m->getName();
+            }
+            auto first = conflicts.front();
+            geode::createQuickPopup(
+                "Conflicting Mod Detected",
+                fmt::format("<cy>{}</c> is enabled and may cause crashes with Build Flow.\n\nTap <cg>Continue</c> to host anyway, or <cy>Manage Mod</c> to open it and disable.", names),
+                "Continue",
+                "Manage Mod",
+                [doHost, first](auto, bool btn2) {
+                    if (btn2) {
+                        geode::openInfoPopup(first);
+                    } else {
+                        doHost();
+                    }
+                }
+            );
+            return;
+        }
+
+        doHost();
     }
 
 }

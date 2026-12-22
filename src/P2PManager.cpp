@@ -222,6 +222,14 @@ std::string P2PManager::getSignalingUrl() {
         return 0;
     }
 
+
+    int P2PManager::getSecondsSinceLastMessage(int playerId) {
+        std::lock_guard lock(m_peersMutex);
+        auto it = m_peers.find(playerId);
+        if (it == m_peers.end()) return -1;
+        auto now = std::chrono::steady_clock::now();
+        return static_cast<int>(std::chrono::duration_cast<std::chrono::seconds>(now - it->second.lastSeen).count());
+    }
     std::string P2PManager::getConnectionType(int playerId) {
         if (m_isDedicated) return "SERVER";
 
@@ -298,6 +306,7 @@ std::string P2PManager::getSignalingUrl() {
         m_dispatching = true;
 
         static auto lastPingTime = std::chrono::steady_clock::now();
+        static auto lastPresenceCheck = std::chrono::steady_clock::now();
         auto now = std::chrono::steady_clock::now();
         if (now - lastPingTime > std::chrono::seconds(2)) {
             lastPingTime = now;
@@ -306,6 +315,28 @@ std::string P2PManager::getSignalingUrl() {
             
             if (m_role == Role::Client) {
                 sendTo(0, proto::serializePing(nowMs), ChannelType::Unreliable);
+            } else if (m_role == Role::Host) {
+                broadcast(proto::serializePing(nowMs), ChannelType::Unreliable);
+            }
+        }
+
+        // Realtime presence: if no packets from a peer for a while, declare disconnected.
+        if (m_state.load() == State::Connected && now - lastPresenceCheck > std::chrono::seconds(1)) {
+            lastPresenceCheck = now;
+            std::vector<int> timedOut;
+            {
+                std::lock_guard lock(m_peersMutex);
+                for (auto& [id, peer] : m_peers) {
+                    if (!peer.ready) continue;
+                    auto secs = std::chrono::duration_cast<std::chrono::seconds>(now - peer.lastSeen).count();
+                    if (secs >= 20) {
+                        timedOut.push_back(id);
+                    }
+                }
+            }
+            for (int id : timedOut) {
+                log::warn("P2PManager: Presence timeout for peer {} (no packets for >=20s)", id);
+                onPeerDisconnected(id, true);
             }
         }
 
@@ -431,6 +462,14 @@ std::string P2PManager::getSignalingUrl() {
 
     void P2PManager::onPeerMessage(int fromPlayerId, const uint8_t* data, size_t len) {
         if (len == 0) return;
+
+        {
+            std::lock_guard lock(m_peersMutex);
+            auto it = m_peers.find(fromPlayerId);
+            if (it != m_peers.end()) {
+                it->second.lastSeen = std::chrono::steady_clock::now();
+            }
+        }
 
         uint8_t opcode = data[0];
 
@@ -860,6 +899,9 @@ std::string P2PManager::getSignalingUrl() {
                             info.hasPassword = roomJson.get<bool>("hasPassword").unwrapOr(false);
                             info.version = roomJson.get<std::string>("version").unwrapOr("Unknown");
                             info.serverUrl = cleanUrl;
+                            info.objectCount = roomJson.get<int>("objectCount").unwrapOr(
+                                roomJson.get<int>("object_count").unwrapOr(0)
+                            );
                             rooms.push_back(info);
                         }
                     }
@@ -1459,10 +1501,10 @@ std::string P2PManager::getSignalingUrl() {
                             for (auto& cb : m_onStatus) cb(stateStr);
 
                             if (state == rtc::PeerConnection::State::Disconnected) {
-                                // Mobile apps can suspend networking when minimized; give time to resume.
-                                scheduleDisconnectCheck(0, 45000);
+                                // Give peer time to reconnect after brief drop/background; declare disconnected after 20s.
+                                scheduleDisconnectCheck(0, 20000);
                             } else if (state == rtc::PeerConnection::State::Failed) {
-                                scheduleDisconnectCheck(0, 45000);
+                                scheduleDisconnectCheck(0, 20000);
                             } else if (state == rtc::PeerConnection::State::Closed) {
                                 onPeerDisconnected(0, true);
                             } else if (state == rtc::PeerConnection::State::Connected ||
@@ -1713,12 +1755,12 @@ std::string P2PManager::getSignalingUrl() {
         pc->onStateChange([this, clientPlayerId](rtc::PeerConnection::State state) {
             if (state == rtc::PeerConnection::State::Disconnected) {
                 queueInMainThread([this, clientPlayerId]() {
-                    // Mobile apps can suspend networking when minimized; give time to resume.
-                    scheduleDisconnectCheck(clientPlayerId, 45000);
+                    // Give peer time to reconnect after brief drop/background; declare disconnected after 20s.
+                    scheduleDisconnectCheck(clientPlayerId, 20000);
                 });
             } else if (state == rtc::PeerConnection::State::Failed) {
                 queueInMainThread([this, clientPlayerId]() {
-                    scheduleDisconnectCheck(clientPlayerId, 45000);
+                    scheduleDisconnectCheck(clientPlayerId, 20000);
                 });
             } else if (state == rtc::PeerConnection::State::Closed) {
                 queueInMainThread([this, clientPlayerId]() {
@@ -1794,6 +1836,7 @@ std::string P2PManager::getSignalingUrl() {
 
             if (reliableOpen && unreliableOpen && !peer.ready) {
                 peer.ready = true;
+                peer.lastSeen = std::chrono::steady_clock::now();
                 pid = peer.playerId;
                 name = peer.playerName;
                 colorIdx = peer.colorIndex;

@@ -180,7 +180,9 @@
             "resources/sounds/connecting.mp3",
             "resources/sounds/join_leave.mp3",
             "resources/deafen-icon-on.png",
-            "resources/deafen-icon-off.png"
+            "resources/deafen-icon-off.png",
+            "resources/android-icon.png",
+            "resources/windows-icon.png"
         ]
     }
 }

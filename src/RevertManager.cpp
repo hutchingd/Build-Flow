@@ -86,6 +86,18 @@ namespace mpedit {
             m_branches.push_back(std::move(newBranch));
             m_activeBranchIndex = m_branches.size() - 1;
         }
+
+        // Cap history to limit RAM usage on big/active projects.
+        auto& branch = m_branches[m_activeBranchIndex];
+        constexpr size_t kMaxActionLog = 3000;
+        if (branch.actionLog.size() > kMaxActionLog) {
+            size_t drop = branch.actionLog.size() - kMaxActionLog;
+            if (drop > 0 && drop < branch.actionLog.size()) {
+                branch.actionLog.erase(branch.actionLog.begin(), branch.actionLog.begin() + static_cast<std::ptrdiff_t>(drop));
+                if (branch.cursor >= drop) branch.cursor -= drop;
+                else branch.cursor = 0;
+            }
+        }
     }
 
     void RevertManager::captureBaseline() {

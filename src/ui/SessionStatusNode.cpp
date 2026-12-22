@@ -47,11 +47,28 @@ namespace mpedit {
         std::string roomCode = session.getRoomCode();
         std::string errStr = net.getError();
 
+        int presenceSec = -1;
+        if (inSession && state == P2PManager::State::Connected) {
+            if (session.getRole() == SessionManager::Role::Client) {
+                presenceSec = net.getSecondsSinceLastMessage(0); // host
+            } else {
+                // host: show worst (oldest) peer activity among connected peers
+                presenceSec = -1;
+                for (auto const& p : session.getPlayers()) {
+                    if (p.id == session.getLocalPlayerId()) continue;
+                    int s = net.getSecondsSinceLastMessage(p.id);
+                    if (s < 0) continue;
+                    if (presenceSec < 0 || s > presenceSec) presenceSec = s;
+                }
+            }
+        }
+
         if (inSession == m_cachedInSession &&
             state == m_cachedState &&
             playerCount == m_cachedPlayerCount &&
             roomCode == m_cachedRoomCode &&
-            errStr == m_cachedError) {
+            errStr == m_cachedError &&
+            presenceSec == m_cachedPresenceSec) {
             return;
         }
 
@@ -60,6 +77,7 @@ namespace mpedit {
         m_cachedPlayerCount = playerCount;
         m_cachedRoomCode = roomCode;
         m_cachedError = errStr;
+        m_cachedPresenceSec = presenceSec;
 
         if (!inSession) {
             m_statusLabel->setString("");
@@ -75,20 +93,28 @@ namespace mpedit {
                 auto conn = net.getConnectionType(session.getLocalPlayerId());
                 if (conn.empty() && session.getRole() == SessionManager::Role::Host) conn = "HOST";
                 if (conn.empty()) conn = "P2P";
+                std::string presence = "live";
+                if (m_cachedPresenceSec >= 0) {
+                    if (m_cachedPresenceSec <= 3) presence = "live";
+                    else if (m_cachedPresenceSec <= 10) presence = fmt::format("idle {}s", m_cachedPresenceSec);
+                    else presence = fmt::format("no signal {}s", m_cachedPresenceSec);
+                }
                 statusText = fmt::format(
-                    "MP: {} ({} players) [{} | {}]",
+                    "MP: {} ({} players) [{} | {} | {}]",
                     roomCode,
                     playerCount,
                     role,
-                    conn
+                    conn,
+                    presence
                 );
-                color = {100, 255, 100};
+                if (m_cachedPresenceSec > 10) color = {255, 180, 80};
+                else color = {100, 255, 100};
                 break;
             }
 
             case P2PManager::State::Connecting:
             case P2PManager::State::Reconnecting:
-                statusText = "MP: Connecting...";
+                statusText = "MP: Reconnecting...";
                 color = {255, 255, 100};
                 break;
 

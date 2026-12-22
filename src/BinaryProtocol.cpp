@@ -626,13 +626,14 @@ namespace mpedit::proto {
         return r.readU32();
     }
 
-    std::vector<uint8_t> serializePingUpdate(uint32_t ping, std::string const& connectionType) {
+    std::vector<uint8_t> serializePingUpdate(uint32_t ping, std::string const& connectionType, std::string const& platform, uint32_t ramMB) {
         Writer w;
         w.writeOpcode(Opcode::PingUpdate);
         w.writeU32(ping);
-        if (!connectionType.empty()) {
-            w.writeString(connectionType);
-        }
+        // Always write connectionType when extending payload to keep field positions stable.
+        w.writeString(connectionType);
+        w.writeString(platform);
+        w.writeU32(ramMB);
         return w.takeData();
     }
     PingUpdateData deserializePingUpdate(Reader& r) {
@@ -640,6 +641,12 @@ namespace mpedit::proto {
         data.ping = r.readU32();
         if (r.hasRemaining()) {
             data.connectionType = r.readString();
+        }
+        if (r.hasRemaining()) {
+            data.platform = r.readString();
+        }
+        if (r.hasRemaining()) {
+            data.ramMB = r.readU32();
         }
         return data;
     }

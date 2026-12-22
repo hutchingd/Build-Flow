@@ -37,6 +37,8 @@ namespace mpedit {
         bool isFrozen = false;
         int ping = 0;
         std::string connectionType;
+        std::string platform;
+        uint32_t ramMB = 0;
     };
 
     struct DisconnectedPlayerInfo {
@@ -93,6 +95,8 @@ namespace mpedit {
         bool isLocalPlayerFrozen() const;
         void setPlayerPing(int id, int ping);
         void setPlayerConnectionType(int id, std::string const& type);
+        void setPlayerPlatform(int id, std::string const& platform);
+        void setPlayerRamMB(int id, uint32_t ramMB);
         std::vector<PlayerInfo> const& getPlayers() const;
         std::vector<DisconnectedPlayerInfo> const& getDisconnectedPlayers() const;
         void addDisconnectedPlayer(PlayerInfo const& player);
