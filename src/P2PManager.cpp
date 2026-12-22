@@ -1074,7 +1074,22 @@ std::string P2PManager::getSignalingUrl() {
                         std::lock_guard lock(m_peersMutex);
                         currentPlayers += m_peers.size();
                     }
-                    if (m_settings.playerLimit > 0 && currentPlayers >= m_settings.playerLimit) {
+                    if (m_lockdown) {
+                        log::warn("P2PManager: Rejecting client {} due to lockdown", clientId);
+                        matjson::Value errBody = matjson::Value::object();
+                        errBody["type"] = "error";
+                        errBody["error"] = "This room has been locked down by the host for security reasons.";
+                        errBody["targetPlayerId"] = clientId;
+                        sendSignalingMessage(m_roomCode, errBody);
+                        int attemptId = m_connectionAttemptId.load();
+                        std::thread([this, clientId, attemptId]() {
+                            std::this_thread::sleep_for(std::chrono::seconds(2));
+                            geode::queueInMainThread([this, clientId, attemptId]() {
+                                if (m_connectionAttemptId.load() != attemptId) return;
+                                sendLeaveForPlayer(clientId);
+                            });
+                        }).detach();
+                    } else if (m_settings.playerLimit > 0 && currentPlayers >= m_settings.playerLimit) {
                         log::warn("P2PManager: Rejecting client {} due to player limit ({} / {})", clientId, currentPlayers, m_settings.playerLimit);
                         matjson::Value errBody = matjson::Value::object();
                         errBody["type"] = "error";
