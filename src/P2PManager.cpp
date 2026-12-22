@@ -117,10 +117,16 @@ namespace mpedit {
         auto mode = Mod::get()->getSettingValue<std::string>("ice-transport-mode");
 
         if (mode != "TURN Only") {
-            try {
-                config.iceServers.push_back({"stun:stun.cloudflare.com:3478"});
-            } catch (std::exception const& e) {
-                log::warn("P2PManager: Failed to configure STUN server: {}", e.what());
+            for (auto const& stun : {
+                "stun:stun.cloudflare.com:3478",
+                "stun:stun.l.google.com:19302",
+                "stun:stun1.l.google.com:19302"
+            }) {
+                try {
+                    config.iceServers.push_back({stun});
+                } catch (std::exception const& e) {
+                    log::warn("P2PManager: Failed to configure STUN server {}: {}", stun, e.what());
+                }
             }
         }
 
@@ -1558,9 +1564,17 @@ std::string P2PManager::getSignalingUrl() {
 
                             if (state == rtc::PeerConnection::State::Disconnected) {
                                 // Give peer time to reconnect after brief drop/background; declare disconnected after 20s.
-                                scheduleDisconnectCheck(0, 20000);
+                                if (m_role == Role::Client && m_state.load() == State::Connecting) {
+                                    scheduleDisconnectCheck(0, 3000);
+                                } else {
+                                    scheduleDisconnectCheck(0, 20000);
+                                }
                             } else if (state == rtc::PeerConnection::State::Failed) {
-                                scheduleDisconnectCheck(0, 20000);
+                                if (m_role == Role::Client && m_state.load() == State::Connecting) {
+                                    scheduleDisconnectCheck(0, 1500);
+                                } else {
+                                    scheduleDisconnectCheck(0, 20000);
+                                }
                             } else if (state == rtc::PeerConnection::State::Closed) {
                                 onPeerDisconnected(0, true);
                             } else if (state == rtc::PeerConnection::State::Connected ||
@@ -1576,7 +1590,7 @@ std::string P2PManager::getSignalingUrl() {
                     }
 
                     startSignalPolling(roomCode, "client", m_localPlayerId);
-                    armConnectionWatchdog(attemptId, 45, "Timed out connecting to host");
+                    armConnectionWatchdog(attemptId, 30, "Timed out connecting to host (STUN/TURN failed). Try another network or ICE mode.");
 
                 } else if (res.code() == 404) {
                     failSession("Room not found");

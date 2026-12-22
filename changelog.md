@@ -1,3 +1,7 @@
+# 1.0.65
+- Fixed "stuck on Testing STUN routes" during join by failing fast on ICE failure/disconnect during initial connect and reducing join timeout.
+- Improved connection compatibility by adding extra STUN fallback servers.
+
 # 1.0.64
 - Fixed signaling authentication failures (403) by accepting alternate token field names and sending bearer-token fallback header.
 - Fixed host disconnect detection/toast behavior and added lockdown join-block popup.
