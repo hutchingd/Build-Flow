@@ -68,9 +68,10 @@ jobs:
       - name: Merge into universal .geode
         run: |
           mkdir -p merged
-          FILES=$(find artifacts -name "*.geode")
-          echo "Merging: $FILES"
-          geode package merge $FILES -o merged/d050.rgd.buildflow.geode
+          mapfile -t FILES < <(find artifacts -name "*.geode" | sort)
+          echo "Merging: ${FILES[*]}"
+          cp "${FILES[0]}" merged/d050.rgd.buildflow.geode
+          geode package merge --zstd merged/d050.rgd.buildflow.geode "${FILES[@]:1}"
 
       - name: Upload Universal Artifact
         uses: actions/upload-artifact@v4
