@@ -207,8 +207,13 @@ namespace mpedit {
                 cocos2d::CCPoint dir = screenPos - center;
                 if (dir.x == 0.f && dir.y == 0.f) dir.y = 1.f;
 
-                float tx = (dir.x > 0.f) ? (maxX - center.x) / dir.x : (minX - center.x) / dir.x;
-                float ty = (dir.y > 0.f) ? (maxY - center.y) / dir.y : (minY - center.y) / dir.y;
+                constexpr float INF = 1e9f;
+                float tx = (dir.x > 0.f) ? (maxX - center.x) / dir.x
+                         : (dir.x < 0.f) ? (minX - center.x) / dir.x
+                         : INF;
+                float ty = (dir.y > 0.f) ? (maxY - center.y) / dir.y
+                         : (dir.y < 0.f) ? (minY - center.y) / dir.y
+                         : INF;
                 float t = std::min(tx, ty);
 
                 edgeX = std::clamp(center.x + dir.x * t, minX, maxX);

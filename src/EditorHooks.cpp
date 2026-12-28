@@ -178,21 +178,25 @@ class $modify(MPEditorPauseLayer, EditorPauseLayer) {
                 Notification::create("Guests cannot save levels", NotificationIcon::Warning)->show();
                 return;
             }
-            if (auto* btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender)) {
-                btn->setEnabled(false);
+            geode::Ref<CCMenuItemSpriteExtra> btnRef = typeinfo_cast<CCMenuItemSpriteExtra*>(sender);
+            if (btnRef) {
+                btnRef->setEnabled(false);
             }
-            auto* loadingCircle = LoadingCircle::create();
-            loadingCircle->setParentLayer(this);
-            loadingCircle->show();
+            geode::Ref<LoadingCircle> loadingCircle = LoadingCircle::create();
+            if (loadingCircle) {
+                loadingCircle->setParentLayer(this);
+                loadingCircle->show();
+            }
 
-            this->retain();
-            RemoteActionHandler::get().sendSnapshotToServer([this, sender, loadingCircle]() {
-                loadingCircle->fadeAndRemove();
-                Notification::create("Saved to Server!", cocos2d::CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png"))->show();
-                if (auto* btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender)) {
-                    btn->setEnabled(true);
+            geode::Ref<MPEditorPauseLayer> self = this;
+            RemoteActionHandler::get().sendSnapshotToServer([self, btnRef, loadingCircle]() {
+                if (loadingCircle) {
+                    loadingCircle->fadeAndRemove();
                 }
-                this->release();
+                Notification::create("Saved to Server!", cocos2d::CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png"))->show();
+                if (btnRef) {
+                    btnRef->setEnabled(true);
+                }
             });
             return;
         }
@@ -215,20 +219,25 @@ class $modify(MPEditorPauseLayer, EditorPauseLayer) {
                     Notification::create("Guests cannot save levels", NotificationIcon::Warning)->show();
                     return;
                 }
-                if (auto* btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender)) {
-                    btn->setEnabled(false);
+                geode::Ref<CCMenuItemSpriteExtra> btnRef = typeinfo_cast<CCMenuItemSpriteExtra*>(sender);
+                if (btnRef) {
+                    btnRef->setEnabled(false);
                 }
-                auto* loadingCircle = LoadingCircle::create();
-                loadingCircle->setParentLayer(this);
-                loadingCircle->show();
+                geode::Ref<LoadingCircle> loadingCircle = LoadingCircle::create();
+                if (loadingCircle) {
+                    loadingCircle->setParentLayer(this);
+                    loadingCircle->show();
+                }
 
-                this->retain(); 
-                RemoteActionHandler::get().sendSnapshotToServer([this, sender, loadingCircle]() {
-                    loadingCircle->fadeAndRemove();
+                geode::Ref<MPEditorPauseLayer> self = this;
+                geode::Ref<CCObject> senderRef = sender;
+                RemoteActionHandler::get().sendSnapshotToServer([self, senderRef, loadingCircle]() {
+                    if (loadingCircle) {
+                        loadingCircle->fadeAndRemove();
+                    }
                     Notification::create("Saved to Server!", cocos2d::CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png"))->show();
-                    this->m_saved = true;
-                    this->onExitEditor(sender);
-                    this->release();
+                    self->m_saved = true;
+                    self->onExitEditor(senderRef);
                 });
                 return;
             }
@@ -263,7 +272,7 @@ class $modify(MPLevelBrowserLayer, LevelBrowserLayer) {
     bool init(GJSearchObject* object) {
         if (!LevelBrowserLayer::init(object)) return false;
 
-        if (object->m_searchType != SearchType::MyLevels) return true;
+        if (!object || object->m_searchType != SearchType::MyLevels) return true;
 
         auto* btnSprite = ButtonSprite::create(
             "Build Flow Edit", 90, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.45f
@@ -293,7 +302,9 @@ class $modify(MPLevelBrowserLayer, LevelBrowserLayer) {
 
     void onMultiplayer(CCObject*) {
         MultiplayerMenuPopup::checkUpdatesAndPatreon();
-        MultiplayerMenuPopup::create()->show();
+        if (auto* popup = MultiplayerMenuPopup::create()) {
+            popup->show();
+        }
     }
 };
 
@@ -693,7 +704,7 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         }
 
         m_fields->m_sessionActive = SessionManager::get().isInSession();
-        if (SessionManager::get().isInSession() && SessionManager::get().getRole() == SessionManager::Role::Host) {
+        if (SessionManager::get().isInSession()) {
             CrashBackupManager::get().markSessionActive(level);
         }
 
@@ -739,7 +750,9 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
 
             auto* cursorNode = CursorNode::create();
             cursorNode->setID("cursor-node"_spr);
-            this->m_objectLayer->addChild(cursorNode, 999);
+            if (this->m_objectLayer) {
+                this->m_objectLayer->addChild(cursorNode, 999);
+            }
             m_fields->m_cursorNode = cursorNode;
 
             auto* voiceNode = VoiceIndicatorNode::create();
@@ -762,9 +775,7 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
             m_fields->m_syncedPlayers.clear();
             registerHostExistingObjects(this);
             setupMultiplayerNodes();
-            if (SessionManager::get().getRole() == SessionManager::Role::Host) {
-                CrashBackupManager::get().markSessionActive(this->m_level);
-            }
+            CrashBackupManager::get().markSessionActive(this->m_level);
         });
 
         SessionManager::get().onSessionEnded(this, [teardownMultiplayerNodes]() {
@@ -1258,15 +1269,14 @@ class $modify(MPLevelEditorLayer, LevelEditorLayer) {
         auto& session = SessionManager::get();
         if (!session.isInSession()) return;
 
-        if (session.getRole() == SessionManager::Role::Host) {
-            CrashBackupManager::get().tick(this, dt);
-        }
+        CrashBackupManager::get().tick(this, dt);
 
         auto& handler = RemoteActionHandler::get();
         bool isPlaytesting = this->m_playbackMode != PlaybackMode::Not;
         bool wasPlaytesting = m_fields->m_wasPlaytesting;
         
         if (isPlaytesting && !wasPlaytesting) {
+            CrashBackupManager::get().saveNow(this);
             MessageBatcher::get().flush();
             handler.flushPendingPlacements();
         } else if (!isPlaytesting && wasPlaytesting) {
@@ -1471,6 +1481,8 @@ namespace {
         std::vector<ActionSerializer::MoveData> moves;
 
         for (auto& state : selected) {
+            if (!state.obj || !handler.isObjectAlive(state.obj)) continue;
+
             ActionSerializer::TransformData td;
             td.uuid = state.uuid;
             td.rotation = state.obj->getRotation();
@@ -1501,13 +1513,16 @@ namespace {
 
         auto& dirtyTransforms = handler.getDirtyTransforms();
         for (auto const& state : selected) {
-            dirtyTransforms.insert(state.obj);
+            if (state.obj && handler.isObjectAlive(state.obj)) {
+                dirtyTransforms.insert(state.obj);
+            }
         }
 
         auto& tracked = handler.getTrackedSelections();
         auto* editor = LevelEditorLayer::get();
         if (editor) {
             for (auto& state : selected) {
+                if (!state.obj || !handler.isObjectAlive(state.obj)) continue;
                 auto tIt = tracked.find(state.obj);
                 if (tIt != tracked.end()) {
                     tIt->second = state.obj->getSaveString(editor);
@@ -1825,6 +1840,7 @@ class $modify(MPEditorUI, EditorUI) {
             
             if (m_selectedObjects && m_selectedObjects->count() > 0) {
                 for (auto* obj : CCArrayExt<GameObject*>(m_selectedObjects)) {
+                    if (!obj) continue;
                     auto uuid = handler.getUUIDForObject(obj);
                     if (!uuid.empty()) {
                         uuids.push_back(uuid);
@@ -1889,6 +1905,7 @@ class $modify(MPEditorUI, EditorUI) {
             
             bool hasLocked = false;
             for (auto* obj : CCArrayExt<GameObject*>(objects)) {
+                if (!obj) continue;
                 auto uuid = handler.getUUIDForObject(obj);
                 if (!uuid.empty()) {
                     auto it = locks.find(uuid);
@@ -1902,6 +1919,7 @@ class $modify(MPEditorUI, EditorUI) {
             if (hasLocked) {
                 filteredObjects = cocos2d::CCArray::create();
                 for (auto* obj : CCArrayExt<GameObject*>(objects)) {
+                    if (!obj) continue;
                     auto uuid = handler.getUUIDForObject(obj);
                     bool isLockedByOther = false;
                     if (!uuid.empty()) {
@@ -1924,6 +1942,7 @@ class $modify(MPEditorUI, EditorUI) {
             auto& tracked = handler.getTrackedSelections();
             auto* editor = LevelEditorLayer::get();
             for (auto* obj : CCArrayExt<GameObject*>(filteredObjects)) {
+                if (!obj) continue;
                 auto uuid = handler.getOrCreateUUID(obj);
                 if (tracked.find(obj) == tracked.end()) {
                     if (editor) {
@@ -2383,6 +2402,7 @@ class $modify(MPEditorUI, EditorUI) {
     }
 
     void moveObject(GameObject* obj, cocos2d::CCPoint position) {
+        if (!obj) return;
         if (SessionManager::get().isLocalPlayerViewOnly() && !RemoteActionHandler::get().isProcessingRemote()) return;
         auto& handler = RemoteActionHandler::get();
         auto& session = SessionManager::get();
@@ -2736,7 +2756,7 @@ class $modify(MPLevelSettingsLayer, LevelSettingsLayer) {
         auto& session = SessionManager::get();
         if (!handler.isProcessingRemote() && handler.isInitialSyncCompleted() && session.isInSession()) {
             auto editor = LevelEditorLayer::get();
-            if (editor && editor->m_levelSettings) {
+            if (editor && editor->m_levelSettings && editor->m_level) {
                 syncColors();
                 ActionSerializer::LevelSettingsData settings;
                 settings.saveString = getLevelSettingsSaveString(editor);
@@ -2759,7 +2779,7 @@ class $modify(MPLevelSettingsLayer, LevelSettingsLayer) {
         auto& session = SessionManager::get();
         if (!handler.isProcessingRemote() && handler.isInitialSyncCompleted() && session.isInSession()) {
             auto editor = LevelEditorLayer::get();
-            if (editor && editor->m_levelSettings) {
+            if (editor && editor->m_levelSettings && editor->m_level) {
                 syncColors();
                 ActionSerializer::LevelSettingsData settings;
                 settings.saveString = getLevelSettingsSaveString(editor);

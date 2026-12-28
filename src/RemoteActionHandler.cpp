@@ -17,6 +17,7 @@
 #include <iomanip>
 #include <set>
 #include <cmath>
+#include <cstdlib>
 
 using namespace geode::prelude;
 
@@ -1978,7 +1979,18 @@ namespace mpedit {
                                         auto* keyObj = keys->objectAtIndex(i);
                                         intptr_t k = 0;
                                         if (auto* strKey = typeinfo_cast<cocos2d::CCString*>(keyObj)) {
-                                            k = std::stoi(strKey->getCString());
+                                            const char* cstr = strKey->getCString();
+                                            if (cstr && cstr[0] != '\0') {
+                                                char* end = nullptr;
+                                                long parsed = std::strtol(cstr, &end, 10);
+                                                if (end != cstr && *end == '\0') {
+                                                    k = static_cast<intptr_t>(parsed);
+                                                } else {
+                                                    continue;
+                                                }
+                                            } else {
+                                                continue;
+                                            }
                                         } else if (auto* intKey = typeinfo_cast<cocos2d::CCInteger*>(keyObj)) {
                                             k = intKey->getValue();
                                         }

@@ -1,3 +1,11 @@
+# 1.0.66
+- Upgraded crash protection (`CrashBackupManager`) with atomic temp-file writes, double-buffered `.bak` fallback rotation, and hash/integrity verification so crash backups cannot be corrupted mid-write.
+- Enabled crash backups for both hosts and clients, lowered auto-save interval to 3s, and forced an immediate backup before playtest.
+- Fixed uncaught `std::stoi` crash in `applyLevelSettings()` when parsing color channel dictionary keys.
+- Fixed use-after-free risks in async save callbacks (`MPEditorPauseLayer::onSave` / `onSaveAndExit`) using `geode::Ref`.
+- Added null/liveness checks across editor hooks (`moveObject`, `onDeleteSelected`, `selectObjects`, `syncTransformedObjects`, `MPLevelSettingsLayer`, `MPLevelBrowserLayer`, `m_objectLayer` cursor node setup) and `MultiplayerMenuPopup::onView`.
+- Fixed divide-by-zero (`±inf`/`NaN`) in offscreen cursor indicator positioning (`CursorOverlayNode`).
+
 # 1.0.65
 - Fixed "stuck on Testing STUN routes" during join by failing fast on ICE failure/disconnect during initial connect and reducing join timeout.
 - Improved connection compatibility by adding extra STUN fallback servers.

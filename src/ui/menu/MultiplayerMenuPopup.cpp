@@ -1827,17 +1827,20 @@ namespace mpedit {
             int id = static_cast<int>(reinterpret_cast<uintptr_t>(btn->getUserData()));
             if (auto p = SessionManager::get().getPlayer(id)) {
                 if (auto editor = LevelEditorLayer::get()) {
-                    auto winSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
-                    float scale = editor->m_objectLayer->getScale();
-                    editor->m_objectLayer->setPosition({
-                        winSize.width / 2.f - p->cursorX * scale,
-                        winSize.height / 2.f - p->cursorY * scale
-                    });
-                    editor->m_editorUI->constrainGameLayerPosition();
-                    
-                    auto scene = cocos2d::CCDirector::sharedDirector()->getRunningScene();
-                    if (auto popup = scene->getChildByType<MultiplayerMenuPopup>(0)) {
-                        popup->forceClose();
+                    if (editor->m_objectLayer && editor->m_editorUI) {
+                        auto winSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
+                        float scale = editor->m_objectLayer->getScale();
+                        editor->m_objectLayer->setPosition({
+                            winSize.width / 2.f - p->cursorX * scale,
+                            winSize.height / 2.f - p->cursorY * scale
+                        });
+                        editor->m_editorUI->constrainGameLayerPosition();
+                    }
+
+                    if (auto scene = cocos2d::CCDirector::sharedDirector()->getRunningScene()) {
+                        if (auto popup = scene->getChildByType<MultiplayerMenuPopup>(0)) {
+                            popup->forceClose();
+                        }
                     }
                 }
             }
