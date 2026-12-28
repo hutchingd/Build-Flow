@@ -56,11 +56,12 @@ jobs:
       - name: Install Geode CLI
         run: |
           CLI_URL=$(curl -fsSL https://api.github.com/repos/geode-sdk/cli/releases/latest \
-            | jq -r '.assets[] | select(.name | test("linux\\.tar\\.gz$")) | .browser_download_url' \
+            | jq -r '.assets[] | select(.name | test("-linux\\.zip$")) | .browser_download_url' \
             | head -n 1)
+          test -n "$CLI_URL"
           echo "Downloading $CLI_URL"
-          curl -fsSL "$CLI_URL" -o geode-cli.tar.gz
-          tar -xzf geode-cli.tar.gz
+          curl -fsSL "$CLI_URL" -o geode-cli.zip
+          unzip -o geode-cli.zip
           chmod +x geode
           sudo mv geode /usr/local/bin/geode
 
